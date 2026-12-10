@@ -26,7 +26,7 @@ function Shot($label) {
 }
 function Type-In($keys) { $null = $shell.AppActivate($app.Id); Start-Sleep -Milliseconds 700; [System.Windows.Forms.SendKeys]::SendWait($keys) }
 function Launch($label, $exe, $argv, $dir = $root) {
-    $s = @{ FilePath = $exe; ArgumentList = ($argv | ForEach-Object { "`"$_`"" }); PassThru = $true; WorkingDirectory = $dir
+    $s = @{ FilePath = $exe; ArgumentList = ($argv | ForEach-Object { if ($_ -match "\s") { "`"$_`"" } else { $_ } }); PassThru = $true; WorkingDirectory = $dir
             RedirectStandardOutput = "$out\$label.out.txt"; RedirectStandardError = "$out\$label.err.txt" }
     $p = Start-Process @s
     $null = $p.Handle   # without it ExitCode is lost
@@ -67,6 +67,8 @@ try {
     Verb 'gh-version' @('--version') 'gh version' -tool $gh -dir $repo
     # a token that is no token: GitHub's 401 shows the whole path through the gate to the real gh ran
     Verb 'gh-api' @('api', 'user') '401|Bad credentials' -tool $gh -code $null -dir $repo
+    # a field makes it a write, which the approval window must pass
+    Verb 'gh-write' @('api', 'user', '-f', 'bio=x') '401|Bad credentials' -tool $gh -code $null -dir $repo
     Verb 'usage' @('usage', '--refresh') '.*'
 
     $env:SSH_AUTH_SOCK = '//./pipe/leasegate-gitgate-agent'
