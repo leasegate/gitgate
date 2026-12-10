@@ -81,6 +81,20 @@ Start `gitgate.exe` (the tray). On first run it asks for a passphrase and shows 
 - `gitgate assign <account> [--anonymous] [dir]` -- record it by hand.
 - `gitgate audit [dir...]` -- every repository whose history carries another account's identity, split into commits already pushed and commits still only local. Read-only.
 
+## Actions usage
+
+**Actions usage…** (tray menu) shows, for every organisation of every account, the included GitHub Actions quota used (green bar) against the share of the billing month gone (blue bar), and the pace: used over gone, times 100. Above 100 the quota runs out before the month ends. Enter shows what is left for Linux, Windows and macOS runners, the likely run-out date and the minutes per repository; B opens the billing page; F4 shows the organisations that have used nothing; F5 reads again.
+
+Minutes per repository come from GitHub's billing API with the account's everyday token. The quota figure is not in that API, so it is read from each organisation's billing page, in a browser signed in as an owner, through [cdpgate](https://github.com/cdpai/gate)'s `cdpg` command (which must be on PATH). Name the browser profile per account in `settings.toml`; without it the window shows minutes only:
+
+```toml
+[[account]]
+id = 'work'
+usageProfile = 'Work'
+```
+
+Personal accounts are not shown.
+
 ## Building
 
 JDK 25, Maven, and [leasegate](https://github.com/leasegate/leasegate) installed first (`mvn install` there). Then `mvn install` here; `mvn -Djrexe -Djr.installDir=<a folder on PATH> package` builds the exes with [jr](https://github.com/jarrunner/jr) (gitgate, gh). Then start the tray and run `gitgate setup` once.

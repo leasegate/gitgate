@@ -21,6 +21,9 @@ public final class Account extends Account_A {
     List<String> paths = List.of();
     List<String> pathRegex = List.of();
     String ssh = "gate";
+    /// The browser profile (under cdpgate) signed in to this account on github.com, for the billing
+    /// page that "Actions usage" reads. Empty: that account shows its usage without quotas.
+    String usageProfile = "";
     List<String> forbidden = List.of();
     /// Regular expressions over file paths that must never be pushed under this account (a file
     /// added or changed in an unpushed commit).

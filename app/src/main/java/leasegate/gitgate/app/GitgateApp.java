@@ -12,6 +12,7 @@ import leasegate.sshagent.AgentServer;
 import leasegate.transport.LeaseDeniedException;
 import leasegate.transport.Links;
 import leasegate.frame.*;
+import leasegate.gitgate.app.usage.UsageWindow;
 import leasegate.ui.*;
 
 /// The gitgate tray. Unlock first: the passphrase opens the gate and its vault, and nothing starts
@@ -63,7 +64,8 @@ public final class GitgateApp extends Application {
 
         Runnable changed = () -> {};
         var tray = new TrayShell<>(stage, engine, gate, brand, () -> line(secrets, engine));
-        tray.addItem(TrayShell.item("Repositories and rules…", () -> RulesWindow.show(brand)))
+        tray.addItem(TrayShell.item("Actions usage…", () -> UsageWindow.show(brand, id -> secrets.tokenFor(id, false))))
+            .addItem(TrayShell.item("Repositories and rules…", () -> RulesWindow.show(brand)))
             .addItem(TrayShell.item("Set GitHub token…", () -> TokenDialog.show(brand, settings, secrets, changed)))
             .addItem(TrayShell.item("SSH keys…", () -> KeysWindow.show(brand, settings.getAccount().stream().map(a -> new KeysWindow.Entry(a.getId(), a.getName())).toList(), secrets.keys,
                 "Add it on GitHub, signed in as that account: Settings, SSH and GPG keys, New SSH key.", changed)))
