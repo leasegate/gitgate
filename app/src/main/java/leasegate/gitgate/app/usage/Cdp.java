@@ -33,7 +33,7 @@ final class Cdp implements AutoCloseable {
     String text(String url, String marker) throws Exception {
         send("Page.navigate", Map.of("url", url), tab);
         var js = "new Promise(r=>{let n=0,t=setInterval(()=>{let s=document.body?document.body.innerText:'';"
-            + "if((location.href===" + M.writeValueAsString(url) + "&&s.includes(" + M.writeValueAsString(marker) + "))||++n>60){clearInterval(t);r(s)}},250)})";
+            + "if(location.pathname.startsWith('/login')||document.title.startsWith('Page not found')||(location.href===" + M.writeValueAsString(url) + "&&s.includes(" + M.writeValueAsString(marker) + "))||++n>60){clearInterval(t);r(s)}},250)})";
         return send("Runtime.evaluate", Map.of("expression", js, "awaitPromise", true, "returnByValue", true), tab)
             .path("result").path("value").asText();
     }

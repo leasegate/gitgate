@@ -55,6 +55,7 @@ public final class UsageWindow {
             var rows = ROWS.values().stream().filter(u -> showUnused || !u.known() || u.used() > 0)
                 .sorted(Comparator.comparing((OrgUsage u) -> !u.known()).thenComparing(u -> -u.pace(c)).thenComparing(u -> u.org())).toList();
             list.getItems().setAll(rows);
+            list.refresh();
             if (keep != null && rows.contains(keep)) list.getSelectionModel().select(keep); else list.getSelectionModel().selectFirst();
             head.setText("Actions quota · " + c.daysLeft() + " days left"
                 + (read == null ? "" : " · read " + DateTimeFormatter.ofPattern("HH:mm").format(read.atZone(ZoneId.systemDefault())))
@@ -70,7 +71,12 @@ public final class UsageWindow {
                 var problems = new LinkedHashSet<String>();
                 try {
                     UsageFetch.run(SettingsStore.load(), token,
-                        u -> Platform.runLater(() -> { ROWS.put(u.account() + "/" + u.org(), u); redraw.run(); }),
+                        u -> Platform.runLater(() -> {
+                            var key = u.account() + "/" + u.org();
+                            var old = ROWS.get(key);
+                            if (old == null || !old.known() || !"reading...".equals(u.problem())) ROWS.put(key, u);
+                            redraw.run();
+                        }),
                         n -> Platform.runLater(() -> { if (!n.startsWith("reading ")) problems.add(n); note = n; redraw.run(); }));
                 } catch (Exception e) { problems.add(String.valueOf(e.getMessage())); }
                 Platform.runLater(() -> { busy = false; read = Instant.now(); note = String.join("\n", problems); redraw.run(); });
