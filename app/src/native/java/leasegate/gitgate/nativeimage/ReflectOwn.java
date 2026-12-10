@@ -34,7 +34,8 @@ public final class ReflectOwn implements Feature {
     }
 
     static int register(BeforeAnalysisAccess access, String entry) {
-        if (!entry.endsWith(".class") || java.util.Arrays.stream(PACKAGES).noneMatch(entry::startsWith)) return 0;
+        // the entry points jr calls cannot be looked up reflectively
+        if (!entry.endsWith(".class") || entry.contains("/nativeimage/") || java.util.Arrays.stream(PACKAGES).noneMatch(entry::startsWith)) return 0;
         var type = access.findClassByName(entry.substring(0, entry.length() - ".class".length()).replace('/', '.'));
         if (type == null) return 0;
         try {
