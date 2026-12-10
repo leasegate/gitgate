@@ -59,10 +59,12 @@ $src = Join-Path $work 'src'
 New-Item -ItemType Directory -Path $src | Out-Null
 tar -xf $tar -C $src
 if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
+# CI builds the native library before this script; git archive leaves it out, so it is copied in.
+if (Test-Path build\native) { New-Item -ItemType Directory -Force (Join-Path $src 'build') | Out-Null; Copy-Item build\native (Join-Path $src 'build') -Recurse }
 
 # -Djrexe.version names the exe's own version; -Djrexe.channel keeps a beta off the stable channel;
 # -Djr.updateMergeFrom keeps the releases and channels already in the site's update file.
-$mvnArgs = @('-B', '-q', '-DskipTests', '-pl', 'core,app', '-Djrexe', '-Djr.source=url', "-Djrexe.version=$Version")
+$mvnArgs = @('-B', '-q', '-DskipTests', '-pl', 'core,cli,app', '-Djrexe', '-Djr.source=url', "-Djrexe.version=$Version")
 if ($pre) { $mvnArgs += '-Djrexe.channel=beta' }
 if (Test-Path $update) { $mvnArgs += "-Djr.updateMergeFrom=$((Resolve-Path $update).Path)" }
 Write-Host "building $tag from $(Sha HEAD)"
@@ -78,6 +80,11 @@ try {
 } finally { Pop-Location }
 
 $out = Join-Path $src 'app\target\jr\release'
+# gh.exe, from the cli module, ships beside gitgate.exe and shares its native zip.
+$cli = Join-Path $src 'cli\target\jr\release'
+Copy-Item (Join-Path $cli 'gh.exe'), (Join-Path $cli 'gitgate-cli-????????.jar') $out
+$sums = Get-ChildItem $out -File | Where-Object { $_.Name -notin 'SHA256SUMS', "$name.update.json" } | Sort-Object Name | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" }
+[IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS'), (($sums -join "`n") + "`n"))
 foreach ($f in @("$name.exe", "$name-????????.jar", 'version.txt', 'SHA256SUMS', "$name.update.json")) {
     if (-not (Test-Path (Join-Path $out $f))) { throw "the release folder has no $f - see the jr:exe output above" }
 }
