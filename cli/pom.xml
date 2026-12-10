@@ -64,6 +64,10 @@
     <profiles>
         <profile>
             <id>jrexe</id>
+            <properties>
+                <jrexe.version>${project.version}</jrexe.version>
+                <jrexe.release>https://github.com/leasegate/gitgate/releases/download/v${jrexe.version}</jrexe.release>
+            </properties>
             <activation><property><name>jrexe</name></property></activation>
             <build>
                 <plugins>
@@ -72,6 +76,8 @@
                         <artifactId>jr-maven-plugin</artifactId>
                         <version>${jr.plugin.version}</version>
                         <configuration>
+                            <appVersion>${jrexe.version}</appVersion>
+                            <jarUrl>${jrexe.release}/gitgate-cli-{sha8}.jar</jarUrl>
                             <javaVersion>25+</javaVersion>
                             <jvmMode>dll</jvmMode>
                             <companyName>leasegate</companyName>
@@ -92,6 +98,26 @@
                         <executions>
                             <execution><id>gh</id><goals><goal>exe</goal></goals><configuration><name>gh</name><appId>io.github.leasegate:gitgate-gh</appId><fileDescription>gh through gitgate</fileDescription></configuration></execution>
                         </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!-- Both exes offer one native library when CI has put it in build/native; without it the jar runs. -->
+        <profile>
+            <id>jrnative</id>
+            <activation><file><exists>${project.basedir}/../build/native/gitgate.dll</exists></file></activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>io.github.jarrunner</groupId>
+                        <artifactId>jr-maven-plugin</artifactId>
+                        <version>${jr.plugin.version}</version>
+                        <configuration>
+                            <nativeName>gitgate</nativeName>
+                            <nativeLibraries>
+                                <nativeLibrary><platform>windows-x86_64</platform><file>${project.basedir}/../build/native/gitgate.dll</file></nativeLibrary>
+                            </nativeLibraries>
+                        </configuration>
                     </plugin>
                 </plugins>
             </build>

@@ -1,0 +1,67 @@
+# Builds the one Windows native library behind gitgate.exe and gh.exe, and drives both on the JVM and on it.
+name: Native
+on:
+  push:
+    branches: [jr110-native]
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: graalvm/setup-graalvm@v1
+        with: { distribution: graalvm, java-version: '25', cache: maven, github-token: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Build what is not on Maven Central yet
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch fxtray-0.4.1 https://github.com/leasegate/leasegate.git $env:RUNNER_TEMP\leasegate
+          mvn -B -q -f $env:RUNNER_TEMP\leasegate\pom.xml install -DskipTests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git clone --depth 1 --branch native-name https://github.com/jarrunner/jr-maven-plugin.git $env:RUNNER_TEMP\jr-maven-plugin
+          mvn -B -q -f $env:RUNNER_TEMP\jr-maven-plugin\pom.xml install -DskipTests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Build the jars and prepare a trial account
+        shell: pwsh
+        run: |
+          mvn -B -q install -DskipTests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          mvn -B -q test-compile "dependency:build-classpath" "-Dmdep.outputFile=target/cp.txt"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git init -q build\trialrepo
+          $cp = "app/target/classes;app/target/test-classes;core/target/classes;$(Get-Content app/target/cp.txt)"
+          java -cp $cp leasegate.gitgate.app.PrepareTrialHome trialpassphrase (Get-Command gh).Source (Get-Command git).Source build\trialrepo
+      - name: Drive gitgate on the JVM, tracing what native-image must be told
+        shell: pwsh
+        run: ./ci/ui-smoke.ps1 -Name jvm
+      - name: Build the native library
+        shell: pwsh
+        run: |
+          Get-ChildItem build\agent -Directory | ForEach-Object {
+            New-Item -ItemType Directory -Force app\src\main\resources\META-INF\native-image\io.github.leasegate | Out-Null
+            Copy-Item $_.FullName "app\src\main\resources\META-INF\native-image\io.github.leasegate\gitgate-$($_.Name)" -Recurse -Force
+          }
+          mvn -B -Pnative clean install -DskipTests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force build\native | Out-Null
+          Copy-Item app\target\gitgate.dll build\native\
+      - name: Build gitgate.exe and gh.exe around it
+        shell: pwsh
+        run: |
+          mvn -B clean install -DskipTests -Djrexe "-Djr.source=url"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $zips = Get-ChildItem app\target\jr\release\*.dll.zip, cli\target\jr\release\*.dll.zip
+          $zips | Format-Table FullName, Length
+          if ($zips.Count -ne 2 -or $zips[0].Name -ne $zips[1].Name -or (Get-FileHash $zips[0]).Hash -ne (Get-FileHash $zips[1]).Hash) { throw 'the two exes do not share one native zip' }
+      - name: Drive gitgate on the native library
+        shell: pwsh
+        run: ./ci/ui-smoke.ps1 -Name native
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitgate-build
+          path: |
+            app/target/jr/release/
+            cli/target/jr/release/
+            build/smoke/
+            build/agent/
