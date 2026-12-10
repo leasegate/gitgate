@@ -88,3 +88,4 @@ try {
 }
 $bad = Select-String -Path "$out\*.err.txt" -Pattern 'Unsupported\w*Error|Exception in thread|Missing\w*RegistrationError|NoSuchMethodError|ClassNotFoundException|UnsatisfiedLinkError|NoClassDefFoundError|^\s+at \S+\(.*\)'
 if ($bad) { $bad | Select-Object -First 20; throw 'errors on stderr' }
+exit 0   # ssh-add leaves 1 behind when it lists nothing, which is what is wanted
