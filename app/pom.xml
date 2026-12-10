@@ -21,6 +21,11 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>io.github.cdpai</groupId>
+            <artifactId>cdpai-curlimpersonate</artifactId>
+            <version>1.0</version>
+        </dependency>
+        <dependency>
             <groupId>io.github.leasegate</groupId>
             <artifactId>leasegate-ui</artifactId>
             <version>${leasegate.version}</version>

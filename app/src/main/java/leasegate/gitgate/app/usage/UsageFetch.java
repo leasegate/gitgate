@@ -2,50 +2,62 @@ package leasegate.gitgate.app.usage;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.function.*;
 
 import leasegate.gitgate.core.*;
 import leasegate.gitgate.core.usage.*;
 
-/// Every organisation of every account that has a token: repositories from the API first (quick),
-/// then each quota from the billing page. One failure marks its own row and the rest go on.
+/// Every organisation of every account that has a token: repository minutes from the API with the
+/// token, quotas from the web session, all at once. One failure marks its own row; a quota that
+/// cannot be read keeps the figure last saved. Everything read is saved.
 public final class UsageFetch {
 
-    public static void run(Settings s, Function<String, Optional<String>> token, Consumer<OrgUsage> row, Consumer<String> note) {
-        var threads = new ArrayList<Thread>();
-        for (var a : s.getAccount()) {
-            var t = token.apply(a.getId());
-            if (t.isEmpty()) { note.accept(a.getId() + ": no token"); continue; }
-            threads.add(Thread.ofPlatform().daemon().name("gitgate-usage-" + a.getId()).start(() -> {
-                try { account(a, t.get(), row, note); }
-                catch (Exception e) { note.accept(a.getId() + ": " + e.getMessage()); }
-            }));
+    public static synchronized void run(Settings s, Function<String, Optional<String>> token, CookieStore store, Consumer<OrgUsage> row, Consumer<String> note) {
+        var before = new HashMap<String, OrgUsage>();
+        UsageCache.load().rows().forEach(u -> before.put(u.account() + "/" + u.org(), u));
+        var all = new ConcurrentHashMap<String, OrgUsage>(before);
+        try (var accounts = Executors.newCachedThreadPool()) {
+            for (var a : s.getAccount()) {
+                var t = token.apply(a.getId());
+                if (t.isEmpty()) { note.accept(a.getId() + ": no token"); continue; }
+                accounts.submit(() -> {
+                    try { account(a, t.get(), store, before, u -> { all.put(u.account() + "/" + u.org(), u); row.accept(u); }, note); }
+                    catch (Throwable e) { note.accept(a.getId() + ": " + e.getMessage()); }
+                });
+            }
         }
-        threads.forEach(x -> { try { x.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } });
+        UsageCache.save(Instant.now(), all.values().stream().sorted(Comparator.comparing((OrgUsage u) -> u.account()).thenComparing(u -> u.org())).toList());
     }
 
-    static void account(Account a, String token, Consumer<OrgUsage> row, Consumer<String> note) throws Exception {
-        var rows = UsageApi.orgs(token).stream().map(org -> new OrgUsage().account(a.getId()).org(org).problem("reading...")).toList();
-        rows.forEach(row);
-        var quotas = !a.getUsageProfile().isBlank();
-        if (!quotas) note.accept(a.getId() + ": no usageProfile in settings.toml, so no quota figures");
-        try (var browser = quotas ? new Cdp(a.getUsageProfile()) : null) {
-            for (var u : rows) {
-                note.accept("reading " + u.org() + "...");
-                String problem = null;
-                try {
-                    u.repos(UsageApi.repos(token, u.org(), Instant.now()));
-                    if (quotas) {
-                        var q = BillingText.parse(browser.text("https://github.com/organizations/" + u.org() + "/settings/billing", "used / $"));
-                        if (q.isPresent()) u.used(q.get().used()).included(q.get().included());
-                        else problem = "no quota line on the billing page (signed in as an owner?)";
-                    }
-                } catch (Exception e) { problem = e.getMessage(); }
-                row.accept(u.problem(problem));
-            }
-        } catch (Exception e) {
-            note.accept(a.getId() + ": " + e.getMessage());
-            rows.stream().filter(u -> !u.known()).forEach(u -> row.accept(u.problem("quota not read")));
+    static void account(Account a, String token, CookieStore store, Map<String, OrgUsage> before, Consumer<OrgUsage> row, Consumer<String> note) throws Exception {
+        var orgs = UsageApi.orgs(token);
+        var rows = new LinkedHashMap<String, OrgUsage>();
+        for (var org : orgs) {
+            var old = before.get(a.getId() + "/" + org);
+            var u = new OrgUsage().account(a.getId()).org(org).problem("reading...");
+            if (old != null) u.used(old.used()).included(old.included()).repos(old.repos());
+            rows.put(org, u);
+            row.accept(u);
+        }
+        Map<String, Discounts.Quota> quotas = Map.of();
+        String why = "quota not read (signed in as an owner?)";
+        if (a.getUsageProfile().isBlank()) why = "no usageProfile in settings.toml";
+        else try { quotas = Quotas.of(a, orgs, store); }
+        catch (Exception e) { why = e.getMessage(); note.accept(a.getId() + ": " + why); }
+        for (var u : rows.values()) {
+            var q = quotas.get(u.org());
+            String problem = null;
+            if (q != null) u.used(q.used()).included(q.included());
+            else problem = u.known() ? "saved figure: " + why : why;
+            row.accept(u.problem(problem));
+        }
+        try (var pool = Executors.newFixedThreadPool(6)) {
+            rows.values().forEach(u -> pool.submit(() -> {
+                try { u.repos(UsageApi.repos(token, u.org(), Instant.now())); }
+                catch (Exception e) { if (u.problem() == null) u.problem(e.getMessage()); }
+                row.accept(u);
+            }));
         }
     }
 

@@ -19,6 +19,20 @@ final class Secrets {
         this.keys = new VaultKeys(vault, Places.publicKey("x").getParent());
     }
 
+    static String webCookie(String account) { return "gh." + account + ".web"; }
+
+    Optional<String> cookie(String account) { return vault.get(webCookie(account)); }
+
+    void cookie(String account, String value) { vault.put(webCookie(account), value); }
+
+    leasegate.gitgate.app.usage.CookieStore cookies() {
+        var self = this;
+        return new leasegate.gitgate.app.usage.CookieStore() {
+            @Override public Optional<String> cookie(String account) { return self.cookie(account); }
+            @Override public void keep(String account, String value) { self.cookie(account, value); }
+        };
+    }
+
     static String token(String account, boolean admin) { return "gh." + account + (admin ? ".admin" : ".token"); }
 
     /// The account's ADMIN token when there is one and the request is ADMIN, else its everyday one.

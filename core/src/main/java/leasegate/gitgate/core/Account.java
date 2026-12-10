@@ -24,6 +24,10 @@ public final class Account extends Account_A {
     /// The browser profile (under cdpgate) signed in to this account on github.com, for the billing
     /// page that "Actions usage" reads. Empty: that account shows its usage without quotas.
     String usageProfile = "";
+    /// true: the profile's github.com login cookie is kept in gitgate's vault and the billing figures are
+    /// asked for directly, the browser needed only when it expires. It is a full login to the account.
+    /// false (default): the request is made inside the browser and the cookie never leaves it.
+    boolean usageCookie = false;
     List<String> forbidden = List.of();
     /// Regular expressions over file paths that must never be pushed under this account (a file
     /// added or changed in an unpushed commit).

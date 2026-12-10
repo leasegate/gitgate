@@ -85,13 +85,19 @@ Start `gitgate.exe` (the tray). On first run it asks for a passphrase and shows 
 
 **Actions usage…** (tray menu) shows, for every organisation of every account, the included GitHub Actions quota used (green bar) against the share of the billing month gone (blue bar), and the pace: used over gone, times 100. Above 100 the quota runs out before the month ends. Enter shows what is left for Linux, Windows and macOS runners, the likely run-out date and the minutes per repository; B opens the billing page; F4 shows the organisations that have used nothing; F5 reads again.
 
-Minutes per repository come from GitHub's billing API with the account's everyday token. The quota figure is not in that API, so it is read from each organisation's billing page, in a browser signed in as an owner, through [cdpgate](https://github.com/cdpai/gate)'s `cdpg` command (which must be on PATH). Name the browser profile per account in `settings.toml`; without it the window shows minutes only:
+Minutes per repository come from GitHub's billing API with the account's everyday token. What is used of the included quota is not in that API: it is the billing page's own request, answered only to a signed-in owner's web session. gitgate gets that session from a browser through [cdpgate](https://github.com/cdpai/gate)'s `cdpg` command (which must be on PATH). Name the browser profile per account in `settings.toml`:
 
 ```toml
 [[account]]
 id = 'work'
 usageProfile = 'Work'
+usageCookie = false
 ```
+
+- `usageCookie = false` (default): the request is made inside the browser, and the login never leaves it.
+- `usageCookie = true`: the profile's github.com login cookie is kept in gitgate's vault and the requests are gitgate's own, made through [curl-impersonate](https://github.com/cdpai/curlimpersonate); the browser is needed only when the cookie expires. **That cookie is a full login to the account, far more than the token can do.**
+
+Without cdpgate the window shows the minutes and the last quota figures read. The window opens from those saved figures; F5 reads again. `gitgate usage` prints them (`--refresh` has the running tray read first, `--json` for programs); they are in `~/leasegate/gitgate/usage.json`, which holds no secret.
 
 Personal accounts are not shown.
 

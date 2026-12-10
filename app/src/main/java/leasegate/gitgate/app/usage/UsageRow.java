@@ -15,6 +15,7 @@ final class UsageRow {
         var name = new Label(u.org());
         name.setMinWidth(150);
         if (!u.known()) return line(name, new Label(u.problem() == null ? "quota not read" : u.problem()));
+        if (u.problem() != null) name.setText(u.org() + (u.problem().equals("reading...") ? " …" : " *"));
         var shares = new VBox(percent(u.usedShare(), GREEN), percent(c.elapsed(), BLUE));
         shares.setMinWidth(44);
         shares.setAlignment(Pos.CENTER_RIGHT);

@@ -27,7 +27,12 @@ public final class UsageWindow {
     static Instant read;
     static Runnable redraw = () -> {};
 
-    public static void show(Brand brand, Function<String, Optional<String>> token) {
+    public static void show(Brand brand, Function<String, Optional<String>> token, CookieStore store) {
+        if (!busy) {
+            var saved = UsageCache.load();
+            saved.rows().forEach(u -> ROWS.put(u.account() + "/" + u.org(), u));
+            if (saved.read() != null) read = saved.read();
+        }
         var frame = GateFrame.resizable(brand, "Actions usage").notOnTop().inTaskbar();
         var stage = frame.stage;
         var list = new ListView<OrgUsage>();
@@ -58,7 +63,7 @@ public final class UsageWindow {
             list.refresh();
             if (keep != null && rows.contains(keep)) list.getSelectionModel().select(keep); else list.getSelectionModel().selectFirst();
             head.setText("Actions quota · " + c.daysLeft() + " days left"
-                + (read == null ? "" : " · read " + DateTimeFormatter.ofPattern("HH:mm").format(read.atZone(ZoneId.systemDefault())))
+                + (read == null ? "" : " · read " + DateTimeFormatter.ofPattern("d MMM HH:mm").format(read.atZone(ZoneId.systemDefault())))
                 + (unused == 0 || showUnused ? "" : " · " + unused + " organisations with 0 used (F4 shows them)"));
             status.setText(busy ? "Reading... " + note : note);
         };
@@ -70,11 +75,10 @@ public final class UsageWindow {
             Thread.ofPlatform().daemon().name("gitgate-usage").start(() -> {
                 var problems = new LinkedHashSet<String>();
                 try {
-                    UsageFetch.run(SettingsStore.load(), token,
+                    UsageFetch.run(SettingsStore.load(), token, store,
                         u -> Platform.runLater(() -> {
                             var key = u.account() + "/" + u.org();
-                            var old = ROWS.get(key);
-                            if (old == null || !old.known() || !"reading...".equals(u.problem())) ROWS.put(key, u);
+                            ROWS.put(key, u);
                             redraw.run();
                         }),
                         n -> Platform.runLater(() -> { if (!n.startsWith("reading ")) problems.add(n); note = n; redraw.run(); }));

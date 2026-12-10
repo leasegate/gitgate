@@ -44,6 +44,7 @@ final class ControlHandler {
                 case "status" -> status();
                 case "token" -> token(a, raw, hs);
                 case "decide" -> decide(hs);
+                case "usage" -> usage();
                 default -> Replies.denied("unknown op " + hs.op(), "use ping, status, token or decide");
             });
         } catch (RuntimeException e) {
@@ -81,6 +82,12 @@ final class ControlHandler {
         return DecideWindow.ask(brand, settings, r)
             .map(c -> Replies.wrap(M.createObjectNode().put("ok", true).put("account", c.account()).put("anonymous", c.anonymous())))
             .orElseGet(() -> Replies.denied("not decided: the window was closed", "decide it with gitgate assign <account> in the repository, or run the command again"));
+    }
+
+    /// Reads the usage figures again and saves them; releases no secret, so any process may ask.
+    String usage() {
+        leasegate.gitgate.app.usage.UsageFetch.run(SettingsStore.load(), id -> secrets.tokenFor(id, false), secrets.cookies(), u -> {}, n -> {});
+        return Replies.wrap(M.createObjectNode().put("ok", true));
     }
 
     String status() {

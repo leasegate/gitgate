@@ -22,6 +22,7 @@ public final class GitgateMain {
         if (args.length == 0) { GitgateApp.main(args); return; }
         System.exit(switch (args[0]) {
             case "status" -> status();
+            case "usage" -> usage(List.of(args).subList(1, args.length));
             case "pubkey" -> pubkey(args.length > 1 ? args[1] : null);
             case "which" -> which(args.length > 1 ? args[1] : ".");
             case "assign" -> assign(List.of(args).subList(1, args.length));
@@ -31,6 +32,7 @@ public final class GitgateMain {
             default -> {
                 System.err.println("usage: gitgate                  start the tray (it holds the keys and tokens)");
                 System.err.println("       gitgate status           what the running tray holds: accounts, key fingerprints, tokens present");
+                System.err.println("       gitgate usage [--refresh] [--json]   Actions quota per organisation, as last read; --refresh has the tray read again");
                 System.err.println("       gitgate pubkey <account> the account's public key line, for GitHub");
                 System.err.println("       gitgate which [dir]      which account a repository is, and what each rule says");
                 System.err.println("       gitgate assign <account> [--anonymous] [dir]   record a repository's account in its own .git/config");
@@ -53,6 +55,20 @@ public final class GitgateMain {
             return 0;
         } catch (LeaseDeniedException e) { System.err.println("gitgate is not running"); return 1; }
         catch (Exception e) { System.err.println("gitgate: " + e.getMessage()); return 1; }
+    }
+
+    /// The saved figures; with --refresh the running tray reads them first.
+    static int usage(List<String> args) {
+        if (args.contains("--refresh")) try (var io = Links.open(Places.PRODUCT, Places.runDir(), Places.PIPE)) {
+            io.writeFrame("{\"gate\":{\"v\":2,\"op\":\"usage\"}}");
+            io.readFrame();
+        } catch (LeaseDeniedException e) { System.err.println("gitgate is not running, so these are the saved figures"); }
+        catch (Exception e) { System.err.println("gitgate: " + e.getMessage()); }
+        try {
+            if (args.contains("--json")) System.out.println(Files.readString(Places.home().resolve("usage.json")));
+            else System.out.print(leasegate.gitgate.app.usage.UsageText.table(leasegate.gitgate.app.usage.UsageCache.load()));
+            return 0;
+        } catch (Exception e) { System.err.println("gitgate: nothing saved yet"); return 1; }
     }
 
     static int pubkey(String account) {
