@@ -16,6 +16,11 @@ public final class Discounts {
         return "/organizations/" + org + "/settings/billing/discounts?month=" + month + "&year=" + year + "&reloadKey=0&filter_included_usage=true";
     }
 
+    /// The same request for the signed-in user's own account, whose billing page is /settings/billing.
+    public static String ownPath(int year, int month) {
+        return "/settings/billing/discounts?month=" + month + "&year=" + year + "&reloadKey=0&filter_included_usage=true";
+    }
+
     public static Optional<Quota> parse(String json) {
         try {
             for (var d : M.readTree(json).path("discounts")) {

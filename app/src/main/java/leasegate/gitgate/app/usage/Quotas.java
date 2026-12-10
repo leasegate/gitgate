@@ -14,10 +14,10 @@ import leasegate.gitgate.core.usage.Discounts;
 /// browser is opened only to fetch a new cookie; without it they are made inside the browser.
 final class Quotas {
 
-    static Map<String, Discounts.Quota> of(Account a, List<String> orgs, CookieStore store) throws Exception {
+    static Map<String, Discounts.Quota> of(Account a, List<String> orgs, String own, CookieStore store) throws Exception {
         var day = LocalDate.now(ZoneOffset.UTC);
         var paths = new LinkedHashMap<String, String>();
-        orgs.forEach(o -> paths.put(o, Discounts.path(o, day.getYear(), day.getMonthValue())));
+        orgs.forEach(o -> paths.put(o, o.equals(own) ? Discounts.ownPath(day.getYear(), day.getMonthValue()) : Discounts.path(o, day.getYear(), day.getMonthValue())));
         var out = new HashMap<String, Discounts.Quota>();
         if (!a.isUsageCookie()) {
             try (var browser = new Cdp(a.getUsageProfile())) {

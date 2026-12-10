@@ -12,10 +12,10 @@ final class UsageRow {
     static final String GREEN = "#2e7d32", BLUE = "#1565c0", AMBER = "#b26a00", RED = "#c62828";
 
     static HBox of(OrgUsage u, BillingCycle c) {
-        var name = new Label(u.org());
+        var name = new Label(u.isPersonal() ? u.org() + " (own)" : u.org());
         name.setMinWidth(150);
         if (!u.known()) return line(name, new Label(u.problem() == null ? "quota not read" : u.problem()));
-        if (u.problem() != null) name.setText(u.org() + (u.problem().equals("reading...") ? " …" : " *"));
+        if (u.problem() != null) name.setText(name.getText() + (u.problem().equals("reading...") ? " …" : " *"));
         var shares = new VBox(percent(u.usedShare(), GREEN), percent(c.elapsed(), BLUE));
         shares.setMinWidth(44);
         shares.setAlignment(Pos.CENTER_RIGHT);

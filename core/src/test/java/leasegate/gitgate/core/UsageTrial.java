@@ -14,6 +14,7 @@ public class UsageTrial {
         check(o.minutesLeft(OrgUsage.MACOS) == 64, "mac " + o.minutesLeft(OrgUsage.MACOS));
         check(Instant.parse("2030-04-16T00:00:00Z").equals(c.runsOut(8, 12)), "runs out " + c.runsOut(8, 12));
         check(c.runsOut(1, 12) == null && Discounts.parse("<html>sign in</html>").isEmpty(), "none");
+        if (!leasegate.gitgate.core.usage.Discounts.ownPath(2026, 12).startsWith("/settings/billing/discounts?month=12&year=2026")) throw new AssertionError("own path");
         System.out.println("UsageTrial OK");
     }
 

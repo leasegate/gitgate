@@ -31,11 +31,14 @@ public final class UsageFetch {
     }
 
     static void account(Account a, String token, CookieStore store, Map<String, OrgUsage> before, Consumer<OrgUsage> row, Consumer<String> note) throws Exception {
-        var orgs = UsageApi.orgs(token);
+        // the account's own login first: its private repositories draw on a quota no organisation shows
+        var own = UsageApi.get(token, "user").path("login").asText();
+        var orgs = new ArrayList<String>(UsageApi.orgs(token));
+        orgs.add(0, own);
         var rows = new LinkedHashMap<String, OrgUsage>();
         for (var org : orgs) {
             var old = before.get(a.getId() + "/" + org);
-            var u = new OrgUsage().account(a.getId()).org(org).problem("reading...");
+            var u = new OrgUsage().account(a.getId()).org(org).personal(org.equals(own)).problem("reading...");
             if (old != null) u.used(old.used()).included(old.included()).repos(old.repos());
             rows.put(org, u);
             row.accept(u);
@@ -43,7 +46,7 @@ public final class UsageFetch {
         Map<String, Discounts.Quota> quotas = Map.of();
         String why = "quota not read (signed in as an owner?)";
         if (a.getUsageProfile().isBlank()) why = "no usageProfile in settings.toml";
-        else try { quotas = Quotas.of(a, orgs, store); }
+        else try { quotas = Quotas.of(a, orgs, own, store); }
         catch (Exception e) { why = e.getMessage(); note.accept(a.getId() + ": " + why); }
         for (var u : rows.values()) {
             var q = quotas.get(u.org());
@@ -54,8 +57,11 @@ public final class UsageFetch {
         }
         try (var pool = Executors.newFixedThreadPool(6)) {
             rows.values().forEach(u -> pool.submit(() -> {
-                try { u.repos(UsageApi.repos(token, u.org(), Instant.now())); }
-                catch (Exception e) { if (u.problem() == null) u.problem(e.getMessage()); }
+                try { u.repos(UsageApi.repos(token, u.isPersonal() ? "users/" + u.org() : "organizations/" + u.org(), Instant.now())); }
+                catch (Exception e) {
+                    // the API gives a personal account's breakdown only to a token with the `user` scope: the quota still shows
+                    if (u.problem() == null && !u.isPersonal()) u.problem(e.getMessage());
+                }
                 row.accept(u);
             }));
         }

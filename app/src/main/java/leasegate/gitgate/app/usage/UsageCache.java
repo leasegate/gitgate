@@ -23,7 +23,7 @@ public final class UsageCache {
         var root = M.createObjectNode().put("read", read.toString());
         var all = root.putArray("orgs");
         for (var u : rows) {
-            var n = all.addObject().put("account", u.account()).put("org", u.org()).put("used", u.used()).put("included", u.included()).put("problem", u.problem());
+            var n = all.addObject().put("account", u.account()).put("org", u.org()).put("personal", u.isPersonal()).put("used", u.used()).put("included", u.included()).put("problem", u.problem());
             var repos = n.putArray("repos");
             u.repos().forEach(r -> repos.addObject().put("repo", r.repo()).put("runner", r.runner()).put("minutes", r.minutes()).put("gross", r.gross()));
         }
@@ -42,7 +42,7 @@ public final class UsageCache {
                 var repos = new ArrayList<RepoMinutes>();
                 n.path("repos").forEach(r -> repos.add(new RepoMinutes().repo(r.path("repo").asText()).runner(r.path("runner").asText())
                     .minutes(r.path("minutes").asDouble()).gross(r.path("gross").asDouble())));
-                rows.add(new OrgUsage().account(n.path("account").asText()).org(n.path("org").asText()).used(n.path("used").asDouble())
+                rows.add(new OrgUsage().account(n.path("account").asText()).org(n.path("org").asText()).personal(n.path("personal").asBoolean()).used(n.path("used").asDouble())
                     .included(n.path("included").asDouble()).problem(n.path("problem").isNull() ? null : n.path("problem").asText()).repos(repos));
             }
             return new Saved(read, rows);

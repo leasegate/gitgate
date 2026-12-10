@@ -103,7 +103,7 @@ public final class UsageWindow {
         };
         Runnable billing = () -> {
             var u = detail.isVisible() ? shown[0] : list.getSelectionModel().getSelectedItem();
-            if (u != null) open("https://github.com/organizations/" + u.org() + "/settings/billing");
+            if (u != null) open(u.isPersonal() ? "https://github.com/settings/billing" : "https://github.com/organizations/" + u.org() + "/settings/billing");
         };
         var fkeys = new FKeys().bind(KeyCode.F2, "Details", "#2e6da8", open)
             .bind(KeyCode.F4, "Show unused", "#5b3fa0", () -> { showUnused = !showUnused; redraw.run(); })

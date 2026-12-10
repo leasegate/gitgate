@@ -16,8 +16,8 @@ public final class UsageText {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(saved.read().atZone(ZoneId.systemDefault())), Math.round(100 * c.elapsed()), c.daysLeft()));
         out.append(String.format("%-4s %-24s %-16s %5s %10s%n", "acct", "organisation", "used", "pace", "mac min"));
         saved.rows().stream().sorted(Comparator.comparing((OrgUsage u) -> -u.pace(c)).thenComparing(u -> u.org())).forEach(u -> out.append(u.known()
-            ? String.format("%-4s %-24s $%5.2f of $%-5.2f %5d %10d%s%n", u.account(), u.org(), u.used(), u.included(), u.pace(c), u.minutesLeft(OrgUsage.MACOS), u.problem() == null ? "" : "  (" + u.problem() + ")")
-            : String.format("%-4s %-24s %s%n", u.account(), u.org(), u.problem())));
+            ? String.format("%-4s %-24s $%5.2f of $%-5.2f %5d %10d%s%n", u.account(), u.isPersonal() ? u.org() + " (own)" : u.org(), u.used(), u.included(), u.pace(c), u.minutesLeft(OrgUsage.MACOS), u.problem() == null ? "" : "  (" + u.problem() + ")")
+            : String.format("%-4s %-24s %s%n", u.account(), u.isPersonal() ? u.org() + " (own)" : u.org(), u.problem())));
         return out.toString();
     }
 

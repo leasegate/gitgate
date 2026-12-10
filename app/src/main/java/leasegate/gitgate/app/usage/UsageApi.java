@@ -35,10 +35,10 @@ final class UsageApi {
         return out;
     }
 
-    static List<RepoMinutes> repos(String token, String org, Instant now) throws Exception {
+    static List<RepoMinutes> repos(String token, String owner, Instant now) throws Exception {
         var day = now.atZone(ZoneOffset.UTC);
         var sums = new LinkedHashMap<String, RepoMinutes>();
-        for (var i : get(token, "organizations/" + org + "/settings/billing/usage?year=" + day.getYear() + "&month=" + day.getMonthValue()).path("usageItems")) {
+        for (var i : get(token, owner + "/settings/billing/usage?year=" + day.getYear() + "&month=" + day.getMonthValue()).path("usageItems")) {
             if (!i.path("unitType").asText().equalsIgnoreCase("Minutes")) continue;
             var repo = i.path("repositoryName").asText();
             var runner = i.path("sku").asText().replaceFirst("^Actions ", "");
