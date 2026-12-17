@@ -13,14 +13,17 @@ final class Cdp implements AutoCloseable {
 
     static final ObjectMapper M = new ObjectMapper();
     static final Set<String> GITHUB_LOGIN = Set.of("user_session", "__Host-user_session_same_site", "logged_in", "dotcom_user");
+    final String key;
     final String profile;
     final String host;
     final String tab;
 
-    static Cdp github(String profile) throws Exception { return new Cdp(profile, "github.com", "https://github.com/robots.txt"); }
+    static Cdp github(String profile) throws Exception { return new Cdp("gitgate-usage", profile, "github.com", "https://github.com/robots.txt"); }
 
-    /// Opens `url` in a background tab and waits until the page on `host` has loaded.
-    Cdp(String profile, String host, String url) throws Exception {
+    /// Opens `url` in a background tab and waits until the page on `host` has loaded. cdpgate keeps one
+    /// grant per `key`, so each site has its own key and their approvals do not replace each other.
+    Cdp(String key, String profile, String host, String url) throws Exception {
+        this.key = key;
         this.profile = profile;
         this.host = host;
         var grant = run(List.of("approve", "--minutes", "43200"), null);
@@ -70,7 +73,7 @@ final class Cdp implements AutoCloseable {
         var command = new ArrayList<String>();
         command.add("cdpg");
         command.addAll(args);
-        command.addAll(List.of("--key", "gitgate-usage", "--app", "gitgate", "--profiles", profile, "--domains", host));
+        command.addAll(List.of("--key", key, "--app", "gitgate", "--profiles", profile, "--domains", host));
         var p = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
         try (var in = p.getOutputStream()) { if (stdin != null) in.write(stdin.getBytes(StandardCharsets.UTF_8)); }
         var out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);

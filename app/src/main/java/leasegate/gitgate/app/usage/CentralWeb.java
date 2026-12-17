@@ -27,7 +27,7 @@ final class CentralWeb {
             var direct = direct(kept.get());
             if (direct.isPresent()) return direct.get();
         }
-        try (var browser = new Cdp(profile, HOST, PAGE)) {
+        try (var browser = new Cdp("gitgate-central", profile, HOST, PAGE)) {
             var orgs = browser.get(List.of(ORGS));
             var names = CentralMetrics.orgs(orgs.getOrDefault(ORGS, "")).orElseThrow(() -> new IllegalStateException("profile " + profile + " is not signed in to " + HOST));
             var out = new HashMap<>(browser.get(names.stream().map(CentralMetrics::path).toList()));

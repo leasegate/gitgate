@@ -32,7 +32,7 @@ public final class GitgateMain {
             default -> {
                 System.err.println("usage: gitgate                  start the tray (it holds the keys and tokens)");
                 System.err.println("       gitgate status           what the running tray holds: accounts, key fingerprints, tokens present");
-                System.err.println("       gitgate usage [--actions|--central] [--refresh] [--json]   Actions quota and Maven Central releases per organisation, as last read; --refresh has the tray read again");
+                System.err.println("       gitgate usage [--actions|--central] [--refresh] [--json] [--show]   Actions quota and Maven Central releases per organisation, as last read; --refresh has the tray read again, --show has it open its window");
                 System.err.println("       gitgate pubkey <account> the account's public key line, for GitHub");
                 System.err.println("       gitgate which [dir]      which account a repository is, and what each rule says");
                 System.err.println("       gitgate assign <account> [--anonymous] [dir]   record a repository's account in its own .git/config");
@@ -62,6 +62,7 @@ public final class GitgateMain {
     static int usage(List<String> args) {
         var central = !args.contains("--actions");
         var actions = !args.contains("--central");
+        if (args.contains("--show")) return show(args.contains("--central") ? "central" : "actions");
         if (args.contains("--refresh")) {
             if (actions) refresh("usage");
             if (central) refresh("central");
@@ -75,6 +76,16 @@ public final class GitgateMain {
             }
             return 0;
         } catch (Exception e) { System.err.println("gitgate: nothing saved yet"); return 1; }
+    }
+
+    /// Has the running tray open the usage window on that tab.
+    static int show(String tab) {
+        try (var io = Links.open(Places.PRODUCT, Places.runDir(), Places.PIPE)) {
+            io.writeFrame("{\"gate\":{\"v\":2,\"op\":\"show\",\"tab\":\"" + tab + "\"}}");
+            io.readFrame();
+            return 0;
+        } catch (LeaseDeniedException e) { System.err.println("gitgate is not running"); return 1; }
+        catch (Exception e) { System.err.println("gitgate: " + e.getMessage()); return 1; }
     }
 
     static void refresh(String op) {

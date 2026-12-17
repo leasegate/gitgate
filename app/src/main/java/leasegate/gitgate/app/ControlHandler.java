@@ -46,7 +46,8 @@ final class ControlHandler {
                 case "decide" -> decide(hs);
                 case "usage" -> usage();
                 case "central" -> central();
-                default -> Replies.denied("unknown op " + hs.op(), "use ping, status, token, decide, usage or central");
+                case "show" -> show(hs);
+                default -> Replies.denied("unknown op " + hs.op(), "use ping, status, token, decide, usage, central or show");
             });
         } catch (RuntimeException e) {
             System.err.println("gitgate: request from pid " + a.peer().pid() + " failed: " + e.getMessage());
@@ -88,6 +89,13 @@ final class ControlHandler {
     /// Reads the usage figures again and saves them; releases no secret, so any process may ask.
     String usage() {
         leasegate.gitgate.app.usage.UsageFetch.run(SettingsStore.load(), id -> secrets.tokenFor(id, false), secrets.cookies(), u -> {}, n -> {});
+        return Replies.wrap(M.createObjectNode().put("ok", true));
+    }
+
+    /// Opens the usage window (`"tab":"central"` on the Maven Central tab), so it can be had from the keyboard.
+    String show(Handshake hs) {
+        var central = "central".equals(hs.body().path("tab").asText());
+        javafx.application.Platform.runLater(() -> leasegate.gitgate.app.usage.UsageWindow.show(brand, id -> secrets.tokenFor(id, false), secrets.cookies(), secrets.centralCookies(), central));
         return Replies.wrap(M.createObjectNode().put("ok", true));
     }
 
