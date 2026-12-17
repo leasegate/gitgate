@@ -51,6 +51,8 @@ abstract class UsageTab<T> {
         if (!busy) restore();
         list = new ListView<>();
         list.setPrefHeight(420);
+        // a light selection: the rows' red, green and blue figures stay readable on it
+        list.setStyle("-fx-selection-bar: #d4e6f7; -fx-selection-bar-non-focused: #e6e6e6;");
         list.setCellFactory(v -> new ListCell<>() {
             @Override protected void updateItem(T u, boolean empty) {
                 super.updateItem(u, empty);
