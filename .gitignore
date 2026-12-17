@@ -24,3 +24,6 @@ credentials.json
 target/
 cp.txt
 /build/
+
+# Oracle GraalVM unpacked by the CI workflow (javabuildhelper guide ci)
+/graal/

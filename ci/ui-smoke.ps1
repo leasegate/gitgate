@@ -70,6 +70,7 @@ try {
     # a field makes it a write, which the approval window must pass
     Verb 'gh-write' @('api', 'user', '-f', 'bio=x') '401|Bad credentials' -tool $gh -code $null -dir $repo
     Verb 'usage' @('usage', '--refresh') '.*'
+    Verb 'usage-central' @('usage', '--central') 'Maven Central'
 
     $env:SSH_AUTH_SOCK = '//./pipe/leasegate-gitgate-agent'
     $listed = "$(& "$env:SystemRoot\System32\OpenSSH\ssh-add.exe" -L)"
@@ -81,6 +82,9 @@ try {
     Finish 'sign' $p | Write-Host
     if (-not (Test-Path "$out\git@github.com.sig")) { throw 'no signature' }
     'signed through the approval window'
+    # last: the usage window takes the focus that the approval windows above are answered through
+    Verb 'usage-show' @('usage', '--show', '--central') '.*'
+    Start-Sleep 5; Shot '8-usage-window'
 } finally {
     Shot '9-end'
     if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }

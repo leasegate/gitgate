@@ -1,4 +1,9 @@
-# Builds the one Windows native library behind gitgate.exe and gh.exe, and drives both on the JVM and on it.
+# CI AUDIT (javabuildhelper guide ci; see guidelines.ci-actions.md)
+# Purpose: build the one Windows GraalVM library behind gitgate.exe and gh.exe from a clean source, drive both on the
+#   JVM (tracing what the image must be told) and on the library, and with a version publish the release.
+# Trigger: pushes to jr110-native (the native branch, pushed on purpose), or by hand (with a version: a release).
+# Minutes: about 6.5 per run (2026-12-10, with setup-graalvm's 25.0); with Oracle GraalVM 25.4 estimated 8 on the
+#   first run (download), to be re-measured.
 name: Native
 on:
   push:
@@ -11,11 +16,37 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: graalvm/setup-graalvm@v1
-        with: { distribution: graalvm, java-version: '25', cache: maven, github-token: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: cache Oracle GraalVM 25.4 and the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: |
+            graal
+            ~/.m2/repository
+          key: graalvm-25.4.4.1.1-windows-${{ hashFiles('**/pom.xml') }}
+          restore-keys: graalvm-25.4.4.1.1-windows-
+      - name: Oracle GraalVM 25.4 for the whole job (setup-graalvm's java-version 25 installs the 25.0 line, which is never used)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path graal)) {
+            curl.exe -fsSL --retry 10 --retry-all-errors -o graal.zip https://gds.oracle.com/download/graal/25i4/latest/graalvm-jdk-25i4-25_windows-x64_bin.zip
+            New-Item -ItemType Directory -Force graal | Out-Null
+            tar -xf graal.zip -C graal
+            Remove-Item graal.zip
+          }
+          $h = (Get-ChildItem graal -Directory | Select-Object -First 1).FullName
+          "GRAALVM_HOME=$h" >> $env:GITHUB_ENV
+          "JAVA_HOME=$h" >> $env:GITHUB_ENV
+          "$h\bin" >> $env:GITHUB_PATH
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: GraalVM 25.4 or newer, never the 25.0 line
+        shell: pwsh
+        run: |
+          $v = (native-image --version) -join ' '
+          $v
+          if ($v -notmatch 'Oracle GraalVM (25\.[4-9]|2[6-9]\.)') { throw 'GraalVM older than 25.4: see javabuildhelper guide env' }
       - name: Build what is not on Maven Central yet
         shell: pwsh
         run: |

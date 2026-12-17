@@ -138,6 +138,8 @@
                 <dependency><groupId>org.graalvm.sdk</groupId><artifactId>nativeimage</artifactId><version>25.0.4.1.1</version><scope>provided</scope></dependency>
             </dependencies>
             <build>
+                <!-- its own name: the thin jar of this profile must not overwrite the full gitgate.jar a launcher runs -->
+                <finalName>${project.artifactId}-native</finalName>
                 <plugins>
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
@@ -160,6 +162,8 @@
                             <metadataRepository><enabled>false</enabled></metadataRepository>
                             <buildArgs>
                                 <buildArg>-Os</buildArg>
+                                <buildArg>--exact-reachability-metadata</buildArg>
+                                <buildArg>-H:+ReportExceptionStackTraces</buildArg>
                                 <buildArg>-march=compatibility</buildArg>
                                 <buildArg>--features=leasegate.gitgate.nativeimage.ReflectOwn</buildArg>
                                 <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
