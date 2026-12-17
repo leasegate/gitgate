@@ -2,8 +2,8 @@
 # Purpose: build the one Windows GraalVM library behind gitgate.exe and gh.exe from a clean source, drive both on the
 #   JVM (tracing what the image must be told) and on the library, and with a version publish the release.
 # Trigger: pushes to jr110-native (the native branch, pushed on purpose), or by hand (with a version: a release).
-# Minutes: about 6.5 per run (2026-12-10, with setup-graalvm's 25.0); with Oracle GraalVM 25.4 estimated 8 on the
-#   first run (download), to be re-measured.
+# Minutes: 7 min 20 s for a release run (2026-12-17, run 50000337153, Oracle GraalVM 25.4 from the cache; native
+#   library step 2 min 47 s); about 6.5 before, with setup-graalvm 25.0 (2026-12-10).
 name: Native
 on:
   push:
