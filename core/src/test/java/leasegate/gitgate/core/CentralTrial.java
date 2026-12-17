@@ -27,6 +27,10 @@ public class CentralTrial {
         check(own.override() && own.limitSize() == 150_000_000 && own.granted().startsWith("2030-03-01"), "own limit wins");
         check(own.releasesLeft() == 0 && own.worstShare() == 1.0 && own.pace(c) == 300, "used up " + own.pace(c));
         check(own.brief().equals("7/7 rel · 900/1000 files"), "files nearer " + own.brief());
+        check(plain.nearest().equals("releases") && own.nearest().equals("releases"), "nearest releases");
+        var files = new CentralUsage().releases(1).limitReleases(7).size(1).limitSize(80_000_000).files(900).limitFiles(1000);
+        var size = new CentralUsage().releases(1).limitReleases(7).size(70_000_000).limitSize(80_000_000).files(10).limitFiles(1000);
+        check(files.nearest().equals("files") && size.nearest().equals("size"), "nearest files, size");
         check(CentralMetrics.of("a", "x", "{\"message\":\"no\"}").isEmpty(), "not usage");
         check(CentralMetrics.path("alpha").equals("/api/internal/publisher/usage-metrics/orgs/alpha?period=current_month"), "path");
         System.out.println("CentralTrial OK");

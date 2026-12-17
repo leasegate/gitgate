@@ -115,7 +115,20 @@ centralProfile = 'Work'
 
 The session (a day-long access token and the session it renews from) is kept in gitgate's vault, and the requests are gitgate's own, made through curl-impersonate. When the Portal refuses the kept session, one background tab of that profile reads the figures itself, and the session it then holds is kept for the next time. **That session is a full login to the Central Portal account.**
 
-`gitgate usage --central` prints the figures (`--refresh` has the running tray read first, `--json` for programs); they are in `~/leasegate/gitgate/central.json`, which holds no secret. `gitgate usage` with neither `--central` nor `--actions` prints both.
+`gitgate usage --central` prints the figures; they are in `~/leasegate/gitgate/central.json`, which holds no secret. `gitgate usage` with neither `--central` nor `--actions` prints both.
+
+## The command line, for people and for programs
+
+```
+gitgate usage [--actions|--central] [--org <name>] [--refresh] [--json] [--show]
+```
+
+- Plain text by default: one line per organisation, worst pace first (ASCII, safe to pipe).
+- `--json` prints one JSON object: `month` (start, end, `elapsed` as a fraction, `daysLeft`), then `actions` and/or `central`, each with `read` (when the figures were read) and `orgs`. Every organisation carries the saved figures and what follows from them, so a program decides without redoing the sums: shares as fractions (1.0 is the whole limit), `pace` (used over gone times 100; above 100 runs out), `exhausted`, `runsOut` (null when it lasts the month), and for Maven Central `releasesLeft` and `nearest` (releases, size or files); for Actions `minutesLeft` per runner OS and the minutes per repository. `problem` says why a figure could not be read.
+- `--org <name>` keeps one organisation: `gitgate usage --central --org example --json` answers "may I release now?" from `releasesLeft`.
+- `--refresh` has the running tray read again first; in JSON `refreshed` says whether it did and `notes` why not (the saved figures are printed either way).
+- `--show` has the running tray open its window on that tab.
+- Exit 0 when printed; 1 when nothing is saved yet or no organisation has that name; 2 for bad arguments.
 
 ## Building
 

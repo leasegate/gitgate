@@ -10,9 +10,9 @@ import leasegate.gitgate.core.usage.*;
 public final class UsageText {
 
     public static String table(UsageCache.Saved saved) {
-        if (saved.read() == null) return "nothing read this month yet: gitgate usage --refresh\n";
+        if (saved.read() == null) return "GitHub Actions: nothing read this month yet: gitgate usage --actions --refresh\n";
         var c = BillingCycle.at(Instant.now());
-        var out = new StringBuilder(String.format("read %s · %d%% of the month gone · %d days left%n",
+        var out = new StringBuilder(String.format("GitHub Actions, read %s, %d%% of the month gone, %d days left%n",
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(saved.read().atZone(ZoneId.systemDefault())), Math.round(100 * c.elapsed()), c.daysLeft()));
         out.append(String.format("%-4s %-24s %-16s %5s %10s%n", "acct", "organisation", "used", "pace", "mac min"));
         saved.rows().stream().sorted(Comparator.comparing((OrgUsage u) -> -u.pace(c)).thenComparing(u -> u.org())).forEach(u -> out.append(u.known()
@@ -25,7 +25,7 @@ public final class UsageText {
     public static String central(CentralCache.Saved saved) {
         if (saved.read() == null) return "Maven Central: nothing read this month yet: gitgate usage --central --refresh\n";
         var c = BillingCycle.at(Instant.now());
-        var out = new StringBuilder(String.format("Maven Central, read %s · %d%% of the month gone · %d days left%n",
+        var out = new StringBuilder(String.format("Maven Central, read %s, %d%% of the month gone, %d days left%n",
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(saved.read().atZone(ZoneId.systemDefault())), Math.round(100 * c.elapsed()), c.daysLeft()));
         out.append(String.format("%-4s %-18s %-9s %-13s %-11s %5s%n", "acct", "organisation", "releases", "MB", "files", "pace"));
         var none = new ArrayList<String>();

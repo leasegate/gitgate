@@ -38,6 +38,11 @@ public final class CentralUsage extends CentralUsage_A {
     /// The share of whichever limit is nearest.
     public double worstShare() { return Math.max(releaseShare(), Math.max(sizeShare(), fileShare())); }
 
+    /// Which limit is nearest: releases, size or files (releases when they tie).
+    public String nearest() {
+        return releaseShare() >= Math.max(sizeShare(), fileShare()) ? "releases" : sizeShare() >= fileShare() ? "size" : "files";
+    }
+
     /// The nearest limit over the share of the month gone, as a percentage: above 100 runs out.
     public long pace(BillingCycle c) { return Math.round(100 * worstShare() / Math.max(c.elapsed(), 1.0 / 31)); }
 

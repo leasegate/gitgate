@@ -52,6 +52,7 @@ public final class UsageWindow {
         tabs.getSelectionModel().select(centralFirst ? 1 : 0);
         tabs.getSelectionModel().selectedIndexProperty().addListener((o, was, now) -> Platform.runLater(shown));
         stage.show();
+        stage.toFront();
         shown.run();
     }
 

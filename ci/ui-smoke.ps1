@@ -71,6 +71,7 @@ try {
     Verb 'gh-write' @('api', 'user', '-f', 'bio=x') '401|Bad credentials' -tool $gh -code $null -dir $repo
     Verb 'usage' @('usage', '--refresh') '.*'
     Verb 'usage-central' @('usage', '--central') 'Maven Central'
+    Verb 'usage-json' @('usage', '--json') '"central"\s*:'
 
     $env:SSH_AUTH_SOCK = '//./pipe/leasegate-gitgate-agent'
     $listed = "$(& "$env:SystemRoot\System32\OpenSSH\ssh-add.exe" -L)"
