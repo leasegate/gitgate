@@ -101,6 +101,22 @@ Without cdpgate the window shows the minutes and the last quota figures read. Th
 
 Personal accounts are not shown.
 
+## Maven Central usage
+
+Maven Central limits each organisation per calendar month: releases (one upload is one release, however many artifacts it carries), total size and number of files. The usage window's second tab, **Maven Central** (tray menu **Maven Central usage…**, or F3 in the window), shows every organisation of a Central Portal sign-in: the limit nearest to being reached (green bar) against the month gone (blue bar), the pace, and the releases with the size or file count beside them. A namespace's own limit, when Sonatype granted one, replaces the default. Enter shows all three figures and how many releases are left; B opens the Portal's usage page.
+
+The Portal publishes no API for these figures; they are its usage page's own requests, answered only to a signed-in web session. Name the browser profile that is signed in to central.sonatype.com:
+
+```toml
+[[account]]
+id = 'work'
+centralProfile = 'Work'
+```
+
+The session (a day-long access token and the session it renews from) is kept in gitgate's vault, and the requests are gitgate's own, made through curl-impersonate. When the Portal refuses the kept session, one background tab of that profile reads the figures itself, and the session it then holds is kept for the next time. **That session is a full login to the Central Portal account.**
+
+`gitgate usage --central` prints the figures (`--refresh` has the running tray read first, `--json` for programs); they are in `~/leasegate/gitgate/central.json`, which holds no secret. `gitgate usage` with neither `--central` nor `--actions` prints both.
+
 ## Building
 
 JDK 25, Maven, and [leasegate](https://github.com/leasegate/leasegate) installed first (`mvn install` there). Then `mvn install` here; `mvn -Djrexe -Djr.installDir=<a folder on PATH> package` builds the exes with [jr](https://github.com/jarrunner/jr) (gitgate, gh). Then start the tray and run `gitgate setup` once.

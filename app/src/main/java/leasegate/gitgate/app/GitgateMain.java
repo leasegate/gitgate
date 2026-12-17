@@ -32,7 +32,7 @@ public final class GitgateMain {
             default -> {
                 System.err.println("usage: gitgate                  start the tray (it holds the keys and tokens)");
                 System.err.println("       gitgate status           what the running tray holds: accounts, key fingerprints, tokens present");
-                System.err.println("       gitgate usage [--refresh] [--json]   Actions quota per organisation, as last read; --refresh has the tray read again");
+                System.err.println("       gitgate usage [--actions|--central] [--refresh] [--json]   Actions quota and Maven Central releases per organisation, as last read; --refresh has the tray read again");
                 System.err.println("       gitgate pubkey <account> the account's public key line, for GitHub");
                 System.err.println("       gitgate which [dir]      which account a repository is, and what each rule says");
                 System.err.println("       gitgate assign <account> [--anonymous] [dir]   record a repository's account in its own .git/config");
@@ -57,18 +57,32 @@ public final class GitgateMain {
         catch (Exception e) { System.err.println("gitgate: " + e.getMessage()); return 1; }
     }
 
-    /// The saved figures; with --refresh the running tray reads them first.
+    /// The saved figures, Actions and Maven Central unless one is named; with --refresh the running
+    /// tray reads them first. --json prints one saved file: Actions', or Central's with --central.
     static int usage(List<String> args) {
-        if (args.contains("--refresh")) try (var io = Links.open(Places.PRODUCT, Places.runDir(), Places.PIPE)) {
-            io.writeFrame("{\"gate\":{\"v\":2,\"op\":\"usage\"}}");
+        var central = !args.contains("--actions");
+        var actions = !args.contains("--central");
+        if (args.contains("--refresh")) {
+            if (actions) refresh("usage");
+            if (central) refresh("central");
+        }
+        try {
+            if (args.contains("--json")) System.out.println(Files.readString(actions ? Places.home().resolve("usage.json") : leasegate.gitgate.app.usage.CentralCache.file()));
+            else {
+                if (actions) System.out.print(leasegate.gitgate.app.usage.UsageText.table(leasegate.gitgate.app.usage.UsageCache.load()));
+                if (actions && central) System.out.println();
+                if (central) System.out.print(leasegate.gitgate.app.usage.UsageText.central(leasegate.gitgate.app.usage.CentralCache.load()));
+            }
+            return 0;
+        } catch (Exception e) { System.err.println("gitgate: nothing saved yet"); return 1; }
+    }
+
+    static void refresh(String op) {
+        try (var io = Links.open(Places.PRODUCT, Places.runDir(), Places.PIPE)) {
+            io.writeFrame("{\"gate\":{\"v\":2,\"op\":\"" + op + "\"}}");
             io.readFrame();
         } catch (LeaseDeniedException e) { System.err.println("gitgate is not running, so these are the saved figures"); }
         catch (Exception e) { System.err.println("gitgate: " + e.getMessage()); }
-        try {
-            if (args.contains("--json")) System.out.println(Files.readString(Places.home().resolve("usage.json")));
-            else System.out.print(leasegate.gitgate.app.usage.UsageText.table(leasegate.gitgate.app.usage.UsageCache.load()));
-            return 0;
-        } catch (Exception e) { System.err.println("gitgate: nothing saved yet"); return 1; }
     }
 
     static int pubkey(String account) {

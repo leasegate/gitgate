@@ -84,7 +84,8 @@ public class CoreTrial {
     static Tier tier(String... args) { return ((GhCommand.Allowed) GhCommand.classify(List.of(args))).tier(); }
 
     static void git(Path repo, String... args) throws Exception {
-        var cmd = new java.util.ArrayList<String>(List.of("git"));
+        // this machine's global hooks would ask the running tray about the scratch repository
+        var cmd = new java.util.ArrayList<String>(List.of("git", "-c", "core.hooksPath="));
         cmd.addAll(List.of(args));
         new ProcessBuilder(cmd).directory(repo.toFile()).redirectErrorStream(true).start().waitFor();
     }

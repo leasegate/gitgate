@@ -45,7 +45,8 @@ final class ControlHandler {
                 case "token" -> token(a, raw, hs);
                 case "decide" -> decide(hs);
                 case "usage" -> usage();
-                default -> Replies.denied("unknown op " + hs.op(), "use ping, status, token or decide");
+                case "central" -> central();
+                default -> Replies.denied("unknown op " + hs.op(), "use ping, status, token, decide, usage or central");
             });
         } catch (RuntimeException e) {
             System.err.println("gitgate: request from pid " + a.peer().pid() + " failed: " + e.getMessage());
@@ -87,6 +88,12 @@ final class ControlHandler {
     /// Reads the usage figures again and saves them; releases no secret, so any process may ask.
     String usage() {
         leasegate.gitgate.app.usage.UsageFetch.run(SettingsStore.load(), id -> secrets.tokenFor(id, false), secrets.cookies(), u -> {}, n -> {});
+        return Replies.wrap(M.createObjectNode().put("ok", true));
+    }
+
+    /// Reads the Maven Central figures again and saves them; releases no secret either.
+    String central() {
+        leasegate.gitgate.app.usage.CentralFetch.run(SettingsStore.load(), secrets.centralCookies(), u -> {}, n -> {});
         return Replies.wrap(M.createObjectNode().put("ok", true));
     }
 

@@ -20,7 +20,7 @@ final class Quotas {
         orgs.forEach(o -> paths.put(o, o.equals(own) ? Discounts.ownPath(day.getYear(), day.getMonthValue()) : Discounts.path(o, day.getYear(), day.getMonthValue())));
         var out = new HashMap<String, Discounts.Quota>();
         if (!a.isUsageCookie()) {
-            try (var browser = new Cdp(a.getUsageProfile())) {
+            try (var browser = Cdp.github(a.getUsageProfile())) {
                 var bodies = browser.get(List.copyOf(paths.values()));
                 paths.forEach((org, path) -> Discounts.parse(bodies.getOrDefault(path, "")).ifPresent(q -> out.put(org, q)));
             }
@@ -30,7 +30,7 @@ final class Quotas {
         kept.ifPresent(c -> out.putAll(direct(paths, c)));
         if (!out.isEmpty()) return out;
         String fresh;
-        try (var browser = new Cdp(a.getUsageProfile())) { fresh = browser.cookie(); }
+        try (var browser = Cdp.github(a.getUsageProfile())) { fresh = browser.cookie(); }
         store.keep(a.getId(), fresh);
         return direct(paths, fresh);
     }

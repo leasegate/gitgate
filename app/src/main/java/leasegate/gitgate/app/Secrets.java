@@ -21,15 +21,17 @@ final class Secrets {
 
     static String webCookie(String account) { return "gh." + account + ".web"; }
 
-    Optional<String> cookie(String account) { return vault.get(webCookie(account)); }
+    /// The session of the account's Maven Central sign-in (central.sonatype.com).
+    static String centralCookie(String account) { return "central." + account + ".web"; }
 
-    void cookie(String account, String value) { vault.put(webCookie(account), value); }
+    leasegate.gitgate.app.usage.CookieStore cookies() { return cookies(Secrets::webCookie); }
 
-    leasegate.gitgate.app.usage.CookieStore cookies() {
-        var self = this;
+    leasegate.gitgate.app.usage.CookieStore centralCookies() { return cookies(Secrets::centralCookie); }
+
+    leasegate.gitgate.app.usage.CookieStore cookies(java.util.function.UnaryOperator<String> name) {
         return new leasegate.gitgate.app.usage.CookieStore() {
-            @Override public Optional<String> cookie(String account) { return self.cookie(account); }
-            @Override public void keep(String account, String value) { self.cookie(account, value); }
+            @Override public Optional<String> cookie(String account) { return vault.get(name.apply(account)); }
+            @Override public void keep(String account, String value) { vault.put(name.apply(account), value); }
         };
     }
 

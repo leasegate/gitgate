@@ -28,6 +28,10 @@ public final class Account extends Account_A {
     /// asked for directly, the browser needed only when it expires. It is a full login to the account.
     /// false (default): the request is made inside the browser and the cookie never leaves it.
     boolean usageCookie = false;
+    /// The browser profile (under cdpgate) signed in to central.sonatype.com, for the Maven Central
+    /// usage of every organisation of that sign-in. Its session cookie is kept in gitgate's vault and
+    /// the browser is opened only to renew it. Empty: no Maven Central usage for this account.
+    String centralProfile = "";
     List<String> forbidden = List.of();
     /// Regular expressions over file paths that must never be pushed under this account (a file
     /// added or changed in an unpushed commit).
