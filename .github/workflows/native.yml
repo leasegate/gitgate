@@ -85,7 +85,8 @@ jobs:
             New-Item -ItemType Directory -Force app\src\main\resources\META-INF\native-image\io.github.leasegate | Out-Null
             Copy-Item $_.FullName "app\src\main\resources\META-INF\native-image\io.github.leasegate\gitgate-$($_.Name)" -Recurse -Force
           }
-          mvn -B -Pnative clean install -DskipTests
+          # package, not install: GraalVM 25.4 attaches an SBOM (base_sbom.json) that maven-install-plugin then fails on
+          mvn -B -Pnative clean package -DskipTests
           if ($LASTEXITCODE -ne 0) { exit 1 }
           New-Item -ItemType Directory -Force build\native | Out-Null
           Copy-Item app\target\gitgate.dll build\native\
