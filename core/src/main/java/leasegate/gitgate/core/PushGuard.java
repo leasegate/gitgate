@@ -26,7 +26,8 @@ public final class PushGuard {
             var patterns = account.getForbidden().stream().map(t -> Pattern.compile(t, Pattern.CASE_INSENSITIVE)).toList();
             var allowed = account.falseMatchesIn(target);
             var commit = new String[] {"?"};
-            Outgoing.log(git, repo, tips, List.of("-p", "--no-color", "--format=commit %h%n%B"), line -> {
+            // the message is indented by one space: its own "- item" and "commit ..." lines must not pass for the patch's or git's
+            Outgoing.log(git, repo, tips, List.of("-p", "--no-color", "--format=commit %h%n%w(0,1,1)%B"), line -> {
                 if (line.startsWith("commit ") && line.length() < 50) { commit[0] = line.substring(7).trim(); return; }
                 if (line.startsWith("-") && !line.startsWith("---")) return;
                 for (var pat : patterns)

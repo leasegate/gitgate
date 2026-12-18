@@ -49,6 +49,10 @@ public class PushGuardTrial {
         var r3 = repo(work.resolve("t3"));
         check("a term can say itself that case counts, (?-i:...): the other case passes", push(r3, OTHER, commit(r3, "rol eax", "a")) == 0);
         check("...and the spelled case is refused", push(r3, OTHER, commit(r3, "ROL eax", "b")) == 1 && said.contains("[ROL]"));
+        var r4 = repo(work.resolve("t4"));
+        check("a term in a list item of the commit message is found", push(r4, OTHER, commit(r4, "clean", "subject\n\n- internal-codename is done")) == 1);
+        var r5 = repo(work.resolve("t5"));
+        check("...and in a message line that looks like git's own commit line", push(r5, OTHER, commit(r5, "clean", "subject\n\ncommit internal-codename")) == 1);
     }
 
     static void falseMatches(Path work) throws Exception {
