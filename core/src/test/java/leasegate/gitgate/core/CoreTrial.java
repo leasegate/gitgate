@@ -66,17 +66,22 @@ public class CoreTrial {
         Files.writeString(repo.resolve("a.txt"), "nothing to see\n");
         git(repo, "add", ".");
         git(repo, "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "-m", "clean");
-        check("a clean unpushed commit passes the guard", PushGuard.scan("git", repo, s.byId("work").orElseThrow()).isEmpty());
+        check("a clean unpushed commit passes the guard", PushGuard.scan("git", repo, s.byId("work").orElseThrow(), null, List.of(tip(repo))).isEmpty());
         Files.writeString(repo.resolve("b.txt"), "notes about the Secret-Project\n");
         git(repo, "add", ".");
         git(repo, "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "-m", "from ACME  internal planning");
-        var hits = PushGuard.scan("git", repo, s.byId("work").orElseThrow());
-        check("the guard finds the term in a file, any case", hits.stream().anyMatch(h -> h.term().equalsIgnoreCase("secret-project")));
-        check("...and in the commit message, by regex", hits.stream().anyMatch(h -> h.term().toLowerCase().startsWith("acme")));
-        check("an account with no forbidden terms is not scanned", PushGuard.scan("git", repo, s.byId("home").orElseThrow()).isEmpty());
+        var hits = PushGuard.scan("git", repo, s.byId("work").orElseThrow(), null, List.of(tip(repo)));
+        check("the guard finds the term in a file, any case", hits.stream().anyMatch(h -> h.text().equalsIgnoreCase("secret-project")));
+        check("...and in the commit message, by regex", hits.stream().anyMatch(h -> h.text().toLowerCase().startsWith("acme")));
+        check("an account with no forbidden terms is not scanned", PushGuard.scan("git", repo, s.byId("home").orElseThrow(), null, List.of(tip(repo))).isEmpty());
 
         System.out.println(failed == 0 ? "ALL CHECKS PASSED" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    static String tip(Path repo) throws Exception {
+        var p = new ProcessBuilder("git", "rev-parse", "HEAD").directory(repo.toFile()).start();
+        return new String(p.getInputStream().readAllBytes()).trim();
     }
 
     static String id(Settings s, String dir) { return AccountMatcher.match(s, Path.of(dir)).map(m -> m.account().getId()).orElse("-"); }

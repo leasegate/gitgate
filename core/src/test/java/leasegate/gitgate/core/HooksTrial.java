@@ -68,10 +68,10 @@ public class HooksTrial {
         check("pre-commit, nobody answers: stopped, nothing recorded", Hooks.preCommit(s, rn, a -> Optional.empty(), out) == 1 && cfg(rn, "gitgate.account").isEmpty());
 
         commit(ra, "alpha", "alpha@example.org", "one");
-        check("pre-push to the account's own org: allowed", Hooks.prePush(s, ra, "git@github.com:alpha-org/ra.git", never, out) == 0);
-        check("pre-push to another account's org: refused", Hooks.prePush(s, ra, "git@github.com:beta-org/ra.git", never, out) == 1);
+        check("pre-push to the account's own org: allowed", Hooks.prePush(s, ra, "git@github.com:alpha-org/ra.git", refs(ra), never, out) == 0);
+        check("pre-push to another account's org: refused", Hooks.prePush(s, ra, "git@github.com:beta-org/ra.git", refs(ra), never, out) == 1);
         commit(ra, "beta", "beta@example.org", "two");
-        check("pre-push with a commit under the other identity: refused", Hooks.prePush(s, ra, "git@github.com:alpha-org/ra.git", never, out) == 1);
+        check("pre-push with a commit under the other identity: refused", Hooks.prePush(s, ra, "git@github.com:alpha-org/ra.git", refs(ra), never, out) == 1);
         check("...and the reason names the commit", err.toString().contains("carry another identity"));
 
         var rc = repo(work.resolve("rc"));
@@ -81,7 +81,7 @@ public class HooksTrial {
             Hooks.preCommit(s, rc, never, out) == 0 && "aa".equals(cfg(rc, "gitgate.account")) && "agent@example.org".equals(cfg(rc, "user.email")));
         commit(rc, "Coding Agent", "agent@example.org", "agent");
         commit(rc, "alpha", "alpha@example.org", "human");
-        check("pre-push with commits by the account and by a shared author: allowed", Hooks.prePush(s, rc, "git@github.com:alpha-org/rc.git", never, out) == 0);
+        check("pre-push with commits by the account and by a shared author: allowed", Hooks.prePush(s, rc, "git@github.com:alpha-org/rc.git", refs(rc), never, out) == 0);
 
         var rp = repo(work.resolve("rp"));
         Hooks.preCommit(s, rp, never, out);
@@ -89,9 +89,9 @@ public class HooksTrial {
         Files.writeString(rp.resolve("notes/plan.md"), "plans");
         g(rp, "add", "-f", "notes/plan.md");
         g(rp, "-c", "user.name=alpha", "-c", "user.email=alpha@example.org", "-c", "core.hooksPath=", "commit", "-q", "-m", "notes");
-        check("pre-push with a file the account never publishes (notes/*.md): refused", Hooks.prePush(s, rp, "git@github.com:alpha-org/rp.git", never, out) == 1);
+        check("pre-push with a file the account never publishes (notes/*.md): refused", Hooks.prePush(s, rp, "git@github.com:alpha-org/rp.git", refs(rp), never, out) == 1);
         g(rp, "config", "gitgate.allowPaths", "true");
-        check("...but a repository that keeps them on purpose (gitgate.allowPaths true) pushes them", Hooks.prePush(s, rp, "git@github.com:alpha-org/rp.git", never, out) == 0);
+        check("...but a repository that keeps them on purpose (gitgate.allowPaths true) pushes them", Hooks.prePush(s, rp, "git@github.com:alpha-org/rp.git", refs(rp), never, out) == 0);
         check("...and git's global ignore keeps notes/ out of git add", cfg(rp, "core.excludesFile").endsWith("/ignore") && ignored(rp, "notes/more.md") && !ignored(rp, "src/notes/Thing.java"));
 
         GitSetup.undo(s);
@@ -100,6 +100,11 @@ public class HooksTrial {
 
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    static String refs(Path repo) throws Exception {
+        var p = new ProcessBuilder(git, "rev-parse", "HEAD").directory(repo.toFile()).start();
+        return "refs/heads/main " + new String(p.getInputStream().readAllBytes()).trim() + " refs/heads/main " + "0".repeat(40) + "\n";
     }
 
     static Path repo(Path dir) throws Exception {

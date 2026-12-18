@@ -75,12 +75,15 @@ public final class GitgateMain {
             r.remotes().forEach((n, u) -> System.out.println("remote     : " + n + "  " + u + RepoConfig.orgOf(u).flatMap(s::byOrg).map(a -> "   (org of " + a.getId() + ")").orElse("")));
         });
         System.out.println("folder rule: " + leasegate.gitgate.core.AccountMatcher.match(s, path).map(m -> m.account().getId() + "  (" + m.rule() + ")").orElse("(none)"));
-        System.out.println("answer     : " + switch (RepoDecision.resolve(s, path, null, null)) {
+        var decision = RepoDecision.resolve(s, path, null, null);
+        System.out.println("answer     : " + switch (decision) {
             case RepoDecision.Decided d -> d.account().getId() + (d.anonymous() ? ", anonymous" : "") + "  -- " + d.how() + (d.record() ? " (will be written into the repository on the next git command)" : "");
             case RepoDecision.Ask a -> "UNDECIDED -- " + a.why() + ". The next commit or push will ask in the gitgate window.";
             case RepoDecision.Refuse r -> "REFUSED -- " + r.message();
             case RepoDecision.Plain p -> "plain git -- " + p.why();
         });
+        if (repo.isPresent() && decision instanceof RepoDecision.Decided d)
+            FalseMatches.describe(d.account(), repo.get().remotes().values()).forEach(l -> System.out.println("false match: " + l));
         return 0;
     }
 
@@ -135,15 +138,21 @@ public final class GitgateMain {
     }
 
     static int hook(List<String> args) {
-        if (args.isEmpty()) { System.err.println("usage: gitgate hook pre-commit | pre-push <remote> <url>"); return 2; }
+        if (args.isEmpty()) { System.err.println("usage: gitgate hook pre-commit | pre-push <remote> <url>, with the refs on standard input"); return 2; }
         var s = SettingsStore.load();
         var here = Path.of("").toAbsolutePath();
         Hooks.Asker ask = a -> askTray(a, here);
         return switch (args.getFirst()) {
             case "pre-commit" -> Hooks.preCommit(s, here, ask, System.err);
-            case "pre-push" -> Hooks.prePush(s, here, args.size() > 2 ? args.get(2) : "", ask, System.err);
+            case "pre-push" -> Hooks.prePush(s, here, args.size() > 2 ? args.get(2) : "", stdin(), ask, System.err);
             default -> 0;
         };
+    }
+
+    /// The refs git is pushing, which it writes to the pre-push hook.
+    static String stdin() {
+        try { return new String(System.in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+        catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     /// The tray's "which account" window, over its pipe; empty when it is not running or nobody answered.

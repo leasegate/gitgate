@@ -49,9 +49,10 @@ public final class Hooks {
     }
 
     /// Before anything leaves: the repository's account, the account of the organisation being
-    /// pushed to, and every unpushed commit's author and committer must agree; no forbidden term.
+    /// pushed to, and every sent commit's author and committer must agree; no forbidden term.
+    /// `refs` is what git gives the hook on standard input: only what this push sends is checked.
     /// GITGATE_ALLOW_AUTHOR=1 / GITGATE_ALLOW_FORBIDDEN=1 let a push through deliberately.
-    public static int prePush(Settings s, Path dir, String url, Asker ask, PrintStream err) {
+    public static int prePush(Settings s, Path dir, String url, String refs, Asker ask, PrintStream err) {
         var git = s.getBinaries().getGit();
         var repo = RepoConfig.find(dir);
         if (repo.isEmpty()) return 0;
@@ -80,8 +81,11 @@ public final class Hooks {
                 + ": its commits would arrive there under the wrong account. Push to a remote of " + account.getId() + ", or change the record: gitgate assign " + target.get().getId());
             return 1;
         }
+        java.util.List<String> tips;
+        try { tips = Outgoing.tips(refs); }
+        catch (IllegalArgumentException e) { err.println("gitgate: push refused. " + e.getMessage()); return 1; }
         var allowed = s.allowedEmails(account, anonymous);
-        var strangers = IdentityGuard.scan(git, repo.get().workTree(), allowed);
+        var strangers = IdentityGuard.scan(git, repo.get().workTree(), allowed, tips);
         if (!strangers.isEmpty() && !"1".equals(System.getenv("GITGATE_ALLOW_AUTHOR"))) {
             err.println("gitgate: push refused. This repository pushes as " + account.getId() + " (" + s.identity(account, anonymous) + "), and these unpushed commits carry another identity:");
             strangers.forEach(x -> err.println("  " + x.commit() + "  author " + x.author() + "  committer " + x.committer()));
@@ -91,7 +95,7 @@ public final class Hooks {
         }
         var forbidden = new java.util.ArrayList<>(s.getForbiddenPaths());
         forbidden.addAll(account.getForbiddenPaths());
-        var paths = repo.get().allowPaths() ? java.util.List.<String>of() : PushGuard.paths(git, repo.get().workTree(), forbidden);
+        var paths = repo.get().allowPaths() ? java.util.List.<String>of() : PushGuard.paths(git, repo.get().workTree(), forbidden, tips);
         if (!paths.isEmpty() && !"1".equals(System.getenv("GITGATE_ALLOW_PATHS"))) {
             err.println("gitgate: push refused. These files are never pushed (forbiddenPaths in " + Places.settings() + "), and unpushed commits add or change them:");
             paths.forEach(p -> err.println("  " + p));
@@ -99,11 +103,12 @@ public final class Hooks {
             err.println("Otherwise take them out of those commits (git rm --cached, then rewrite the unpushed commits).");
             return 1;
         }
-        var hits = PushGuard.scan(git, repo.get().workTree(), account);
+        var pushedTo = RepoConfig.repoOf(url).orElse(null);
+        var hits = PushGuard.scan(git, repo.get().workTree(), account, pushedTo, tips);
         if (!hits.isEmpty() && !"1".equals(System.getenv("GITGATE_ALLOW_FORBIDDEN"))) {
             err.println("gitgate: push refused. These commits carry terms that account " + account.getId() + " must never publish:");
-            hits.forEach(h -> err.println("  " + h.commit() + "  [" + h.term() + "]  " + h.line().trim()));
-            err.println("Rewrite those commits, or, if a hit is a false match, push with GITGATE_ALLOW_FORBIDDEN=1.");
+            hits.forEach(h -> err.println("  " + h.commit() + "  [" + h.text() + "]  " + h.line().trim()));
+            FalseMatches.refusal(account, pushedTo, hits).forEach(err::println);
             return 1;
         }
         return 0;

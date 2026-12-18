@@ -19,6 +19,7 @@ public record RepoConfig(Path workTree, Path configFile, String account, boolean
 
     static final Pattern SECTION = Pattern.compile("^\\s*\\[\\s*([A-Za-z0-9.-]+)(?:\\s+\"(.*)\")?\\s*]\\s*$");
     static final Pattern GITHUB_ORG = Pattern.compile("github\\.com[^:/]*[:/]+([A-Za-z0-9_.-]+)/", Pattern.CASE_INSENSITIVE);
+    static final Pattern GITHUB_REPO = Pattern.compile("(?:(?:https|ssh)://)?(?:[^/@:]+@)?github\\.com(?:-[A-Za-z0-9_-]+)?[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\\.git)?/?", Pattern.CASE_INSENSITIVE);
 
     public static Optional<RepoConfig> find(Path start) {
         for (var d = start.toAbsolutePath().normalize(); d != null; d = d.getParent()) {
@@ -97,5 +98,13 @@ public record RepoConfig(Path workTree, Path configFile, String account, boolean
         if (url == null) return Optional.empty();
         var m = GITHUB_ORG.matcher(url);
         return m.find() ? Optional.of(m.group(1)) : Optional.empty();
+    }
+
+    /// The GitHub repository a remote URL points at, as `org/name`. The whole URL must have one of
+    /// git's forms: a false match is declared for this name, and no other host may borrow it.
+    public static Optional<String> repoOf(String url) {
+        if (url == null) return Optional.empty();
+        var m = GITHUB_REPO.matcher(url.strip());
+        return m.matches() ? Optional.of(m.group(1)) : Optional.empty();
     }
 }

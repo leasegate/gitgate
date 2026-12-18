@@ -75,10 +75,10 @@ public class RepoDecisionTrial {
 
         commit(r2, "beta", "beta@example.org", "one");
         commit(r2, "alpha", "alpha@example.org", "two");
-        var strangers = IdentityGuard.scan(git, r2, s.byId("bb").orElseThrow().ownEmails());
+        var strangers = IdentityGuard.scan(git, r2, s.byId("bb").orElseThrow().ownEmails(), List.of(CoreTrial.tip(r2)));
         check("push check: the commit under the other identity is found, the own one is not", strangers.size() == 1 && strangers.getFirst().author().contains("alpha@example.org"));
         commit(r3, "beta", "beta@users.noreply.example", "noreply");
-        check("push check: an account's alsoEmails count as its own", IdentityGuard.scan(git, r3, s.byId("bb").orElseThrow().ownEmails()).isEmpty());
+        check("push check: an account's alsoEmails count as its own", IdentityGuard.scan(git, r3, s.byId("bb").orElseThrow().ownEmails(), List.of(CoreTrial.tip(r3))).isEmpty());
 
         RepoRecord.write(git, r2, s, s.byId("bb").orElseThrow(), false, "trial");
         commit(r2, "someone", "someone@third.example", "three");

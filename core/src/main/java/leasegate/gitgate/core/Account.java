@@ -33,11 +33,18 @@ public final class Account extends Account_A {
     /// the browser is opened only to renew it. Empty: no Maven Central usage for this account.
     String centralProfile = "";
     List<String> forbidden = List.of();
+    /// Matches of `forbidden` that are not what the term is meant for, each for one repository only.
+    List<FalseMatch> falseMatches = List.of();
     /// Regular expressions over file paths that must never be pushed under this account (a file
     /// added or changed in an unpushed commit).
     List<String> forbiddenPaths = List.of();
 
     public boolean viaGate() { return ssh == null || ssh.isBlank() || ssh.equalsIgnoreCase("gate"); }
+
+    /// The declared false matches that count in a push to this repository (`org/name`).
+    public List<FalseMatch> falseMatchesIn(String repo) {
+        return falseMatches.stream().filter(f -> f.defect(this).isEmpty() && f.getRepo().equalsIgnoreCase(repo)).toList();
+    }
 
     /// Every address this account's own commits may carry.
     public java.util.Set<String> ownEmails() {

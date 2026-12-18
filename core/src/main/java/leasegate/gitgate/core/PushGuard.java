@@ -1,65 +1,66 @@
 package leasegate.gitgate.core;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
-/// Before anything is pushed under an account that names `forbidden` terms, every commit that is
-/// not yet on a remote -- its message and its patch -- is searched for them. A push to a public
+/// Before anything is pushed under an account that names `forbidden` terms, every commit being sent
+/// (see Outgoing) -- its message and its patch -- is searched for them. A push to a public
 /// repository cannot be taken back (a force-push deletes nothing), so the time to catch a word that
 /// must not be there is before it leaves. Returns the hits; an empty list means go ahead.
 public final class PushGuard {
 
-    public record Hit(String commit, String term, String line) {}
+    /// `text` is what was found, `term` the entry of the list that found it.
+    public record Hit(String commit, String text, String line, String term) {}
 
     static final int MAX_HITS = 20;
 
-    public static List<Hit> scan(String git, Path repo, Account account) {
+    /// `target` is the repository being pushed to, `org/name`, or null when its URL names none: the
+    /// false matches declared for it do not count as hits.
+    public static List<Hit> scan(String git, Path repo, Account account, String target, List<String> tips) {
         if (account.getForbidden().isEmpty()) return List.of();
-        var patterns = account.getForbidden().stream().map(t -> Pattern.compile(t, Pattern.CASE_INSENSITIVE)).toList();
         var hits = new ArrayList<Hit>();
         try {
-            var p = new ProcessBuilder(git, "-c", "core.quotepath=off", "log", "-p", "--no-color", "--format=commit %h%n%B",
-                "--branches", "--tags", "--not", "--remotes").directory(repo.toFile()).redirectErrorStream(true).start();
-            try (var in = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                String commit = "?", line;
-                while ((line = in.readLine()) != null) {
-                    if (line.startsWith("commit ") && line.length() < 50) { commit = line.substring(7).trim(); continue; }
-                    if (line.startsWith("-") && !line.startsWith("---")) continue;
-                    for (var pat : patterns) {
-                        var m = pat.matcher(line);
-                        if (m.find() && hits.size() < MAX_HITS) hits.add(new Hit(commit, m.group(), line.length() > 160 ? line.substring(0, 160) + "..." : line));
-                    }
-                }
-            }
-            p.waitFor();
+            var patterns = account.getForbidden().stream().map(t -> Pattern.compile(t, Pattern.CASE_INSENSITIVE)).toList();
+            var allowed = account.falseMatchesIn(target);
+            var commit = new String[] {"?"};
+            Outgoing.log(git, repo, tips, List.of("-p", "--no-color", "--format=commit %h%n%B"), line -> {
+                if (line.startsWith("commit ") && line.length() < 50) { commit[0] = line.substring(7).trim(); return; }
+                if (line.startsWith("-") && !line.startsWith("---")) return;
+                for (var pat : patterns)
+                    find(pat, line, allowed).filter(x -> hits.size() < MAX_HITS)
+                        .ifPresent(x -> hits.add(new Hit(commit[0], x, line.length() > 160 ? line.substring(0, 160) + "..." : line, pat.pattern())));
+            });
         } catch (Exception e) {
-            return List.of(new Hit("?", "(scan failed)", "the push guard could not read the commits: " + e.getMessage()));
+            return List.of(new Hit("?", "(scan failed)", "the push guard could not read the commits: " + e.getMessage(), ""));
         }
         return hits;
     }
 
-    /// Files added or changed in commits not yet on a remote whose path matches one of `forbidden`
+    /// The first match on the line that no declared false match covers. The search goes on one
+    /// character after a covered match begins, so it can hide nothing behind or inside it.
+    static Optional<String> find(Pattern term, String line, List<FalseMatch> allowed) {
+        var m = term.matcher(line);
+        for (var from = 0; from <= line.length() && m.find(from); from = m.start() + 1) {
+            var text = m.group();
+            if (allowed.stream().noneMatch(f -> f.covers(term.pattern(), text))) return Optional.of(text);
+        }
+        return Optional.empty();
+    }
+
+    /// Files added or changed in the commits being sent whose path matches one of `forbidden`
     /// (the settings' forbiddenPaths and the account's own).
-    public static List<String> paths(String git, Path repo, List<String> forbidden) {
+    public static List<String> paths(String git, Path repo, List<String> forbidden, List<String> tips) {
         if (forbidden.isEmpty()) return List.of();
-        var patterns = forbidden.stream().map(Pattern::compile).toList();
         var hits = new java.util.TreeSet<String>();
         try {
-            var p = new ProcessBuilder(git, "-c", "core.quotepath=off", "log", "--name-only", "--diff-filter=AM", "--format=",
-                "--branches", "--tags", "--not", "--remotes").directory(repo.toFile()).redirectErrorStream(true).start();
-            try (var in = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = in.readLine()) != null) {
-                    var path = line.strip();
-                    if (!path.isEmpty() && patterns.stream().anyMatch(x -> x.matcher(path).find())) hits.add(path);
-                }
-            }
-            p.waitFor();
+            var patterns = forbidden.stream().map(Pattern::compile).toList();
+            Outgoing.log(git, repo, tips, List.of("--name-only", "--diff-filter=AM", "--format="), line -> {
+                var path = line.strip();
+                if (!path.isEmpty() && patterns.stream().anyMatch(x -> x.matcher(path).find())) hits.add(path);
+            });
         } catch (Exception e) { return List.of("(the path check failed: " + e.getMessage() + ")"); }
         return List.copyOf(hits);
     }
