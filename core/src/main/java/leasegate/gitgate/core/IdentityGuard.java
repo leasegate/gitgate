@@ -29,6 +29,19 @@ public final class IdentityGuard {
         return out;
     }
 
+    /// The annotated tags being sent that were made under one of these addresses, as `tag <name>` and its
+    /// tagger. Only the user's own other identities are asked for: a fork may carry its upstream's tags.
+    public static List<Stranger> taggers(String git, Path repo, Set<String> otherIdentities, List<String> tips) {
+        var out = new ArrayList<Stranger>();
+        try {
+            Outgoing.tags(git, repo, tips, (tag, lines) -> lines.stream().takeWhile(l -> !l.isEmpty()).filter(l -> l.startsWith("tagger "))
+                .map(l -> l.substring("tagger ".length(), l.lastIndexOf('>') + 1))
+                .filter(who -> allowed(otherIdentities, who.substring(who.lastIndexOf('<') + 1, who.length() - 1)))
+                .forEach(who -> out.add(new Stranger(tag, who, who))));
+        } catch (Exception e) { return List.of(new Stranger("?", "(scan failed: " + e.getMessage() + ")", "")); }
+        return out;
+    }
+
     static boolean allowed(Set<String> allowed, String email) { return allowed.stream().anyMatch(a -> a.equalsIgnoreCase(email)); }
 
     private IdentityGuard() {}

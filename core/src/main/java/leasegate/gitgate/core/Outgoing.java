@@ -31,6 +31,13 @@ public final class Outgoing {
         return tips;
     }
 
+    /// The names of the branches and tags this push creates there. One the remote has already is not
+    /// news to it, and deleting a bad name must stay possible.
+    static List<String> newNames(String refs) {
+        return refs.lines().map(l -> l.strip().split(" ")).filter(f -> f.length >= 4 && NONE.matcher(f[f.length - 1]).matches() && !NONE.matcher(f[f.length - 3]).matches())
+            .map(f -> f[f.length - 2]).toList();
+    }
+
     /// `git log` with these options over the commits being sent, line by line. Throws when git fails:
     /// a scan that did not run must never pass for a clean one. The tips go in on standard input, as
     /// a push of many tags would not fit on a Windows command line.
@@ -53,10 +60,10 @@ public final class Outgoing {
         if (p.waitFor() != 0) throw new IllegalStateException("git log failed: " + last);
     }
 
-    /// The annotated tags being sent, a tag of a tag included, line by line with their name: such a tag
+    /// The annotated tags being sent, a tag of a tag included: `tag <name>` and its lines. Such a tag
     /// is an object with a message of its own, which `git log` never prints. Throws for a ref that leads
     /// to no commit (a tagged file, say): nothing here would search what it sends.
-    static void tags(String git, Path repo, List<String> tips, BiConsumer<String, String> each) throws Exception {
+    static void tags(String git, Path repo, List<String> tips, BiConsumer<String, List<String>> each) throws Exception {
         if (tips.isEmpty()) return;
         var p = new ProcessBuilder(git, "cat-file", "--batch").directory(repo.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).start();
         try (var ask = p.outputWriter(StandardCharsets.US_ASCII); var in = p.getInputStream()) {
@@ -73,7 +80,7 @@ public final class Outgoing {
                 if (f[1].equals("commit")) continue;
                 var lines = text.lines().toList();   // object <id>, type <type>, tag <name>, tagger <who>, then the message
                 left.add(lines.getFirst().substring("object ".length()));
-                lines.forEach(l -> each.accept(lines.get(2), l));
+                each.accept(lines.get(2), lines);
             }
         }
     }

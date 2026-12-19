@@ -51,6 +51,15 @@ public final class Settings extends Settings_A {
         return out;
     }
 
+    /// The addresses of this user's accounts that may not show in such a repository: every other
+    /// account's, and in an anonymous repository the account's own too.
+    public java.util.Set<String> otherIdentities(Account a, boolean anonymous) {
+        var out = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        account.forEach(x -> out.addAll(x.ownEmails()));
+        out.removeAll(allowedEmails(a, anonymous));
+        return out;
+    }
+
     public boolean shared(String email) { return email != null && sharedAuthors.stream().anyMatch(e -> e.equalsIgnoreCase(email)); }
 
     /// Who commits in a repository of this account: its own identity, or the anonymous one.

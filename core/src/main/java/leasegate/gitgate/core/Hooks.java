@@ -93,6 +93,14 @@ public final class Hooks {
             err.println("If they are rightly someone else's, push with GITGATE_ALLOW_AUTHOR=1.");
             return 1;
         }
+        var taggers = IdentityGuard.taggers(git, repo.get().workTree(), s.otherIdentities(account, anonymous), tips);
+        if (!taggers.isEmpty() && !"1".equals(System.getenv("GITGATE_ALLOW_AUTHOR"))) {
+            err.println("gitgate: push refused. This repository pushes as " + account.getId() + " (" + s.identity(account, anonymous) + "), and these tags were made under another identity of yours:");
+            taggers.forEach(x -> err.println("  " + x.commit() + "  by " + x.author()));
+            err.println("Make them again: git tag -f -a <name> <name>^{}");
+            err.println("If that is right as it is, push with GITGATE_ALLOW_AUTHOR=1.");
+            return 1;
+        }
         var forbidden = new java.util.ArrayList<>(s.getForbiddenPaths());
         forbidden.addAll(account.getForbiddenPaths());
         var paths = repo.get().allowPaths() ? java.util.List.<String>of() : PushGuard.paths(git, repo.get().workTree(), forbidden, tips);
@@ -104,9 +112,10 @@ public final class Hooks {
             return 1;
         }
         var pushedTo = RepoConfig.repoOf(url).orElse(null);
-        var hits = PushGuard.scan(git, repo.get().workTree(), account, pushedTo, tips);
+        var hits = new java.util.ArrayList<>(PushGuard.names(account, pushedTo, Outgoing.newNames(refs)));
+        hits.addAll(PushGuard.scan(git, repo.get().workTree(), account, pushedTo, tips));
         if (!hits.isEmpty() && !"1".equals(System.getenv("GITGATE_ALLOW_FORBIDDEN"))) {
-            err.println("gitgate: push refused. These commits carry terms that account " + account.getId() + " must never publish:");
+            err.println("gitgate: push refused. What it sends carries terms that account " + account.getId() + " must never publish:");
             hits.forEach(h -> err.println("  " + h.commit() + "  [" + h.text() + "]  " + h.line().trim()));
             FalseMatches.refusal(account, pushedTo, hits).forEach(err::println);
             return 1;

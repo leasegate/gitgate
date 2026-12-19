@@ -26,7 +26,7 @@ public final class FalseMatches {
         var declare = pushedTo == null || hit.term().isEmpty() ? Stream.<String>empty() : Stream.of(
             "If a hit is a false match in this repository, the user (not an agent) can declare it under account " + a.getId() + " in " + Places.settings() + ":",
             "  falseMatches = [{ repo = '" + pushedTo + "', term = '" + hit.term() + "', text = '" + hit.text() + "', reason = '...' }]");
-        return Stream.of(known, Stream.of("Rewrite those commits."), declare, Stream.of("GITGATE_ALLOW_FORBIDDEN=1 switches the whole list off for one push.")).flatMap(x -> x).toList();
+        return Stream.of(known, Stream.of("Rewrite those commits; make a tag again, rename a branch."), declare, Stream.of("GITGATE_ALLOW_FORBIDDEN=1 switches the whole list off for one push.")).flatMap(x -> x).toList();
     }
 
     private FalseMatches() {}

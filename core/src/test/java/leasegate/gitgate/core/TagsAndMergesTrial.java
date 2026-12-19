@@ -22,11 +22,14 @@ public class TagsAndMergesTrial {
         Files.writeString(root.resolve("settings.toml"), String.join("\n",
             "[binaries]", "git = '" + git + "'", "",
             "[[account]]", "id = 'aa'", "name = 'Alpha'", "userName = 'alpha'", "userEmail = 'alpha@example.org'", "orgs = ['alpha-org']", "paths = ['" + work + "']",
-            "forbidden = ['" + WORD + "', '\\bMOV\\b']", "forbiddenPaths = ['(^|/)notes/']",
-            "falseMatches = [{ repo = 'alpha-org/asm', term = '\\bMOV\\b', text = 'mov', reason = 'the instruction' }]", ""));
+            "alsoEmails = ['alpha@noreply.example']", "forbidden = ['" + WORD + "', '\\bMOV\\b']", "forbiddenPaths = ['(^|/)notes/']",
+            "falseMatches = [{ repo = 'alpha-org/asm', term = '\\bMOV\\b', text = 'mov', reason = 'the instruction' }]", "",
+            "[[account]]", "id = 'bb'", "name = 'Beta'", "userName = 'beta'", "userEmail = 'beta@example.org'", "alsoEmails = ['beta@noreply.example']", ""));
         s = SettingsStore.load(root.resolve("settings.toml"));
         tags(repo(work.resolve("tags")));
         merges(work);
+        names(repo(work.resolve("names")));
+        taggers(work);
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }
@@ -80,6 +83,35 @@ public class TagsAndMergesTrial {
         g(three, "add", ".");
         me(three, "commit", "-q", "-m", "three at once");
         check("a merge of three: refused for what was typed in it", out(three, "rev-list", "--parents", "-1", "HEAD").split(" ").length == 4 && push(three, OTHER, head(three)) == 1);
+    }
+
+    static void names(Path r) throws Exception {
+        var c = commit(r, "clean", "clean");
+        var bad = "refs/heads/" + WORD + "-fix";
+        check("a new branch whose name holds a term: refused", refs(r, OTHER, "refs/heads/main " + c + " " + bad + " " + NOTHING) == 1 && said.contains("new name  [" + WORD + "]  " + bad));
+        check("...a lightweight tag too", refs(r, OTHER, "refs/tags/x " + c + " refs/tags/" + WORD + " " + NOTHING) == 1);
+        check("...but not for the local name, which is not sent", refs(r, OTHER, bad + " " + c + " refs/heads/fine " + NOTHING) == 0);
+        check("a branch the remote has under such a name can be updated, and deleted", refs(r, OTHER, bad + " " + c + " " + bad + " " + c) == 0 && refs(r, OTHER, "(delete) " + NOTHING + " " + bad + " " + c) == 0);
+        check("a declared false match holds for a name, in its repository only", refs(r, ASM, "x " + c + " refs/heads/mov " + NOTHING) == 0 && refs(r, OTHER, "x " + c + " refs/heads/mov " + NOTHING) == 1);
+    }
+
+    static void taggers(Path work) throws Exception {
+        var r = repo(work.resolve("taggers"));
+        commit(r, "clean", "clean");
+        for (var who : List.of("alpha@example.org", "alpha@noreply.example", "someone@upstream.example", "beta@example.org", "Beta@NoReply.example"))
+            g(r, "-c", "user.name=x", "-c", "user.email=" + who, "tag", "-a", who.replace('@', '-'), "-m", "clean\n\ntagger beta <beta@example.org> in the message only");
+        check("tags of the account itself, by each of its addresses, go", tag(r, "alpha-example.org") == 0 && tag(r, "alpha-noreply.example") == 0);
+        check("a tag of somebody upstream goes", tag(r, "someone-upstream.example") == 0);
+        check("a tag made as the user's other account: refused, and named", tag(r, "beta-example.org") == 1 && said.contains("tag beta-example.org  by x <beta@example.org>"));
+        check("...by its other address too, in any case", tag(r, "Beta-NoReply.example") == 1);
+        var hidden = repo(work.resolve("anonymous"));
+        g(hidden, "config", "gitgate.account", "aa");
+        g(hidden, "config", "gitgate.identity", "anonymous");
+        Files.writeString(hidden.resolve("f.txt"), "x");
+        g(hidden, "add", ".");
+        g(hidden, "-c", "user.name=User", "-c", "user.email=user@example.com", "-c", "core.hooksPath=", "commit", "-q", "-m", "x");
+        me(hidden, "tag", "-a", "own", "-m", "x");
+        check("in an anonymous repository the account's own name on a tag: refused", tag(hidden, "own") == 1 && said.contains("tag own  by alpha"));
     }
 
     /// A repository on main whose f.txt conflicts with branch `up`.

@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 /// must not be there is before it leaves. Returns the hits; an empty list means go ahead.
 public final class PushGuard {
 
-    /// `commit` is where: a commit's id or `tag <name>`; `text` is what was found, `term` the entry of
+    /// `commit` is where: a commit's id, `tag <name>` or `new name`; `text` is what was found, `term` the entry of
     /// the list that found it.
     public record Hit(String commit, String text, String line, String term) {}
 
@@ -27,14 +27,8 @@ public final class PushGuard {
         if (account.getForbidden().isEmpty()) return List.of();
         var hits = new ArrayList<Hit>();
         try {
-            var patterns = account.getForbidden().stream().map(t -> Pattern.compile(t, Pattern.CASE_INSENSITIVE)).toList();
-            var allowed = account.falseMatchesIn(target);
-            BiConsumer<String, String> search = (where, line) -> {
-                for (var pat : patterns)
-                    find(pat, line, allowed).filter(x -> hits.size() < MAX_HITS)
-                        .ifPresent(x -> hits.add(new Hit(where, x, line.length() > 160 ? line.substring(0, 160) + "..." : line, pat.pattern())));
-            };
-            Outgoing.tags(git, repo, tips, search);
+            var search = search(account, target, hits);
+            Outgoing.tags(git, repo, tips, (tag, lines) -> lines.forEach(l -> search.accept(tag, l)));
             var patch = new PatchLines();
             Outgoing.log(git, repo, tips, lenientRemotes(repo, account, target), List.of("-p", "--cc", "--no-color", "--format=commit %h%n%w(0,1,1)%B"),
                 line -> { if (patch.toSearch(line)) search.accept(patch.commit, line); });
@@ -42,6 +36,24 @@ public final class PushGuard {
             return List.of(new Hit("?", "(scan failed)", "the push guard could not search what this push sends: " + e.getMessage(), ""));
         }
         return hits;
+    }
+
+    /// The same search in the names of the branches and tags a push creates: they are published too.
+    public static List<Hit> names(Account account, String target, List<String> names) {
+        var hits = new ArrayList<Hit>();
+        names.forEach(n -> search(account, target, hits).accept("new name", n));
+        return hits;
+    }
+
+    /// Takes where a line stands and the line, and adds what it finds to `hits`.
+    static BiConsumer<String, String> search(Account account, String target, List<Hit> hits) {
+        var patterns = account.getForbidden().stream().map(t -> Pattern.compile(t, Pattern.CASE_INSENSITIVE)).toList();
+        var allowed = account.falseMatchesIn(target);
+        return (where, line) -> {
+            for (var pat : patterns)
+                find(pat, line, allowed).filter(x -> hits.size() < MAX_HITS)
+                    .ifPresent(x -> hits.add(new Hit(where, x, line.length() > 160 ? line.substring(0, 160) + "..." : line, pat.pattern())));
+        };
     }
 
     /// The remotes of this repository, other than the one pushed to, that have false matches of their own.
