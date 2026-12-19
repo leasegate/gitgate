@@ -4,8 +4,10 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -49,6 +51,31 @@ public final class Outgoing {
             while ((line = in.readLine()) != null) { each.accept(line); last = line; }
         }
         if (p.waitFor() != 0) throw new IllegalStateException("git log failed: " + last);
+    }
+
+    /// The annotated tags being sent, a tag of a tag included, line by line with their name: such a tag
+    /// is an object with a message of its own, which `git log` never prints. Throws for a ref that leads
+    /// to no commit (a tagged file, say): nothing here would search what it sends.
+    static void tags(String git, Path repo, List<String> tips, BiConsumer<String, String> each) throws Exception {
+        if (tips.isEmpty()) return;
+        var p = new ProcessBuilder(git, "cat-file", "--batch").directory(repo.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        try (var ask = p.outputWriter(StandardCharsets.US_ASCII); var in = p.getInputStream()) {
+            for (var left = new ArrayDeque<>(tips); !left.isEmpty(); ) {
+                ask.write(left.remove() + "\n");
+                ask.flush();
+                var head = new StringBuilder();
+                for (int c; (c = in.read()) != '\n'; head.append((char) c)) if (c < 0) throw new IllegalStateException("git cat-file stopped");
+                var f = head.toString().split(" ");
+                if (f.length != 3 || !f[1].equals("commit") && !f[1].equals("tag"))
+                    throw new IllegalStateException("a ref leads to no commit (" + head + "), so what it sends cannot be searched");
+                var text = new String(in.readNBytes(Integer.parseInt(f[2])), StandardCharsets.UTF_8);
+                in.read();
+                if (f[1].equals("commit")) continue;
+                var lines = text.lines().toList();   // object <id>, type <type>, tag <name>, tagger <who>, then the message
+                left.add(lines.getFirst().substring("object ".length()));
+                lines.forEach(l -> each.accept(lines.get(2), l));
+            }
+        }
     }
 
     private Outgoing() {}

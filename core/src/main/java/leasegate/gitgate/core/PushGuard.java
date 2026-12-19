@@ -4,15 +4,18 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 
 /// Before anything is pushed under an account that names `forbidden` terms, every commit being sent
-/// (see Outgoing) -- its message and its patch -- is searched for them. A push to a public
+/// (see Outgoing) -- its message and its patch, for a merge what was typed while merging -- and every
+/// annotated tag is searched for them. A push to a public
 /// repository cannot be taken back (a force-push deletes nothing), so the time to catch a word that
 /// must not be there is before it leaves. Returns the hits; an empty list means go ahead.
 public final class PushGuard {
 
-    /// `text` is what was found, `term` the entry of the list that found it.
+    /// `commit` is where: a commit's id or `tag <name>`; `text` is what was found, `term` the entry of
+    /// the list that found it.
     public record Hit(String commit, String text, String line, String term) {}
 
     static final int MAX_HITS = 20;
@@ -26,17 +29,17 @@ public final class PushGuard {
         try {
             var patterns = account.getForbidden().stream().map(t -> Pattern.compile(t, Pattern.CASE_INSENSITIVE)).toList();
             var allowed = account.falseMatchesIn(target);
-            var commit = new String[] {"?"};
-            // the message is indented by one space: its own "- item" and "commit ..." lines must not pass for the patch's or git's
-            Outgoing.log(git, repo, tips, lenientRemotes(repo, account, target), List.of("-p", "--no-color", "--format=commit %h%n%w(0,1,1)%B"), line -> {
-                if (line.startsWith("commit ") && line.length() < 50) { commit[0] = line.substring(7).trim(); return; }
-                if (line.startsWith("-") && !line.startsWith("---")) return;
+            BiConsumer<String, String> search = (where, line) -> {
                 for (var pat : patterns)
                     find(pat, line, allowed).filter(x -> hits.size() < MAX_HITS)
-                        .ifPresent(x -> hits.add(new Hit(commit[0], x, line.length() > 160 ? line.substring(0, 160) + "..." : line, pat.pattern())));
-            });
+                        .ifPresent(x -> hits.add(new Hit(where, x, line.length() > 160 ? line.substring(0, 160) + "..." : line, pat.pattern())));
+            };
+            Outgoing.tags(git, repo, tips, search);
+            var patch = new PatchLines();
+            Outgoing.log(git, repo, tips, lenientRemotes(repo, account, target), List.of("-p", "--cc", "--no-color", "--format=commit %h%n%w(0,1,1)%B"),
+                line -> { if (patch.toSearch(line)) search.accept(patch.commit, line); });
         } catch (Exception e) {
-            return List.of(new Hit("?", "(scan failed)", "the push guard could not read the commits: " + e.getMessage(), ""));
+            return List.of(new Hit("?", "(scan failed)", "the push guard could not search what this push sends: " + e.getMessage(), ""));
         }
         return hits;
     }
@@ -60,13 +63,13 @@ public final class PushGuard {
     }
 
     /// Files added or changed in the commits being sent whose path matches one of `forbidden`
-    /// (the settings' forbiddenPaths and the account's own).
+    /// (the settings' forbiddenPaths and the account's own). Of a merge, the files it has as no parent has them.
     public static List<String> paths(String git, Path repo, List<String> forbidden, List<String> tips) {
         if (forbidden.isEmpty()) return List.of();
         var hits = new java.util.TreeSet<String>();
         try {
             var patterns = forbidden.stream().map(Pattern::compile).toList();
-            Outgoing.log(git, repo, tips, List.of("--name-only", "--diff-filter=AM", "--format="), line -> {
+            Outgoing.log(git, repo, tips, List.of("--cc", "--name-only", "--diff-filter=AM", "--format="), line -> {
                 var path = line.strip();
                 if (!path.isEmpty() && patterns.stream().anyMatch(x -> x.matcher(path).find())) hits.add(path);
             });
