@@ -65,6 +65,14 @@ public class PushGuardTrial {
         check("...and on another host that only looks like it", push(r, "https://example.org/github.com/alpha-org/asm.git", first) == 1);
 
         var n = 0;
+        g(r, "remote", "add", "asm", ASM);
+        g(r, "update-ref", "refs/remotes/asm/topic/main", first);
+        check("once pushed there, it is still refused in another repository", push(r, OTHER, first) == 1 && said.contains("[mov]"));
+        check("...and still passes in its own", push(r, ASM, commit(r, "mov again", "more")) == 0);
+        g(r, "remote", "add", "up", "git@github.com:alpha-org/up.git");
+        g(r, "update-ref", "refs/remotes/up/main", first);
+        check("...but not looked at again when a remote without false matches has it too", push(r, OTHER, first) == 0);
+
         for (var line : List.of("MOV", "Mov", "mov mov MOV", "MOV mov", "mov internal-codename", "Internal-Codename")) {
             var c = repo(work.resolve("asm" + n++));
             check("still refused in that repository: " + line, push(c, ASM, commit(c, line, "x")) == 1);

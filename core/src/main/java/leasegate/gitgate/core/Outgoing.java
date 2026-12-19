@@ -32,11 +32,16 @@ public final class Outgoing {
     /// `git log` with these options over the commits being sent, line by line. Throws when git fails:
     /// a scan that did not run must never pass for a clean one. The tips go in on standard input, as
     /// a push of many tags would not fit on a Windows command line.
-    static void log(String git, Path repo, List<String> tips, List<String> options, Consumer<String> each) throws Exception {
+    static void log(String git, Path repo, List<String> tips, List<String> options, Consumer<String> each) throws Exception { log(git, repo, tips, List.of(), options, each); }
+
+    /// The same, but a commit only these remotes have is looked at again.
+    static void log(String git, Path repo, List<String> tips, List<String> lookAgain, List<String> options, Consumer<String> each) throws Exception {
         if (tips.isEmpty()) return;
         var cmd = new ArrayList<>(List.of(git, "-c", "core.quotepath=off", "log"));
         cmd.addAll(options);
-        cmd.addAll(List.of("--stdin", "--not", "--remotes"));
+        cmd.addAll(List.of("--stdin", "--not"));
+        lookAgain.forEach(r -> cmd.add("--exclude=" + r + "/*"));
+        cmd.add("--remotes");
         var p = new ProcessBuilder(cmd).directory(repo.toFile()).redirectErrorStream(true).start();
         try (var to = p.getOutputStream()) { to.write((String.join("\n", tips) + "\n").getBytes(StandardCharsets.US_ASCII)); }
         String line, last = "";

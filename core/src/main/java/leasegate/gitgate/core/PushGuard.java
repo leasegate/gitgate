@@ -18,7 +18,8 @@ public final class PushGuard {
     static final int MAX_HITS = 20;
 
     /// `target` is the repository being pushed to, `org/name`, or null when its URL names none: the
-    /// false matches declared for it do not count as hits.
+    /// false matches declared for it do not count as hits. What another repository was sent with the
+    /// help of its own false matches has not passed the whole list, so it is searched again here.
     public static List<Hit> scan(String git, Path repo, Account account, String target, List<String> tips) {
         if (account.getForbidden().isEmpty()) return List.of();
         var hits = new ArrayList<Hit>();
@@ -27,7 +28,7 @@ public final class PushGuard {
             var allowed = account.falseMatchesIn(target);
             var commit = new String[] {"?"};
             // the message is indented by one space: its own "- item" and "commit ..." lines must not pass for the patch's or git's
-            Outgoing.log(git, repo, tips, List.of("-p", "--no-color", "--format=commit %h%n%w(0,1,1)%B"), line -> {
+            Outgoing.log(git, repo, tips, lenientRemotes(repo, account, target), List.of("-p", "--no-color", "--format=commit %h%n%w(0,1,1)%B"), line -> {
                 if (line.startsWith("commit ") && line.length() < 50) { commit[0] = line.substring(7).trim(); return; }
                 if (line.startsWith("-") && !line.startsWith("---")) return;
                 for (var pat : patterns)
@@ -38,6 +39,13 @@ public final class PushGuard {
             return List.of(new Hit("?", "(scan failed)", "the push guard could not read the commits: " + e.getMessage(), ""));
         }
         return hits;
+    }
+
+    /// The remotes of this repository, other than the one pushed to, that have false matches of their own.
+    static List<String> lenientRemotes(Path repo, Account account, String target) {
+        return RepoConfig.find(repo).stream().flatMap(r -> r.remotes().entrySet().stream())
+            .filter(e -> RepoConfig.repoOf(e.getValue()).filter(x -> !x.equalsIgnoreCase(target) && !account.falseMatchesIn(x).isEmpty()).isPresent())
+            .map(java.util.Map.Entry::getKey).toList();
     }
 
     /// The first match on the line that no declared false match covers. The search goes on one
